@@ -426,14 +426,16 @@ main { flex: 1; }
 .settings__toggle input { accent-color: var(--s-accent); margin: 0; }
 
 /* --- Card actions --------------------------------------------------------- */
-.topic__head .popover-anchor { margin-top: 1px; }
+/* Same height as the title's first line and the status chip, so the menu
+   button, chip, time and title all share one optical centre line. */
+.topic__head .popover-anchor { display: flex; align-items: center; height: calc(15px * 1.35); }
 .topic__time {
   color: var(--s-muted);
   font-size: 12px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.menu-button { width: 24px; height: 24px; margin-right: -6px; }
+.menu-button { width: 20px; height: 20px; margin-right: -4px; border-radius: 5px; }
 .menu { display: grid; gap: 1px; }
 .menu__item {
   display: block;
