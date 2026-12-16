@@ -106,14 +106,7 @@ function render(payload, { animate = true } = {}) {
     $("sample-banner").hidden = !payload.sample;
     const error = $("error");
     if (!payload.ok) {
-        for (const { element } of cards.values()) element.remove();
-        cards.clear();
-        lastState = undefined;
-        $("count").textContent = "";
-        $("empty").hidden = true;
-        $("archived").hidden = true;
-        $("freshness").textContent = "Topic state unavailable.";
-        error.textContent = `Streams couldn't read this session's topics (${payload.error.code}). Reopen the panel to retry.`;
+        error.textContent = `Streams couldn't read this session's topics (${payload.error.code}). Showing nothing rather than stale data.`;
         error.hidden = false;
         return;
     }
@@ -155,7 +148,7 @@ function renderFreshness() {
 
 function connect() {
     const status = $("connection");
-    const source = new EventSource("./events");
+    const source = new EventSource("/events");
     let first = true;
     source.onmessage = (event) => {
         status.hidden = true;
@@ -163,9 +156,7 @@ function connect() {
         first = false;
     };
     source.onerror = () => {
-        status.textContent = lastState
-            ? "Reconnecting. Showing the last saved state, which may be out of date."
-            : "Connecting to this conversation's topics…";
+        status.textContent = "Reconnecting. Showing the last saved state, which may be out of date.";
         status.hidden = false;
     };
 }

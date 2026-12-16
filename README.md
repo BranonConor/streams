@@ -1,31 +1,98 @@
-# Streams
+# streams
 
 **Many streams. One clear view.**
 
-Streams gives a top-level orchestrator a read-only side panel for the subjects it is tracking: work in progress, decisions, blockers, and completed work. The transcript remains the record; the panel shows the latest meaningful state of each topic without reordering cards. Streams is an independent HappyMachines experiment. The GitHub Copilot app is its first host.
+Streams is a living view of the topics that emerge in long-running AI conversations. It helps you follow concurrent work, decisions and open questions without reconstructing their meaning from chat history.
 
-## Set up
+When one orchestrator talks to you and delegates to several child sessions, the transcript interleaves everything. Streams keeps a calm side panel of topic cards beside it: each subject, its current state, and what needs you. The transcript stays the record of work; Streams is the view you glance at.
 
-Clone this repository and open it as a local project in a GitHub Copilot app that supports project canvas extensions. Trust the repository and allow project extensions if prompted, then start a session or reload extensions. The app discovers `.github/extensions/streams-v1` and the companion project skill `.github/skills/streams-v1`; there is no build, dependency install, or global configuration change.
+*A HappyMachines experiment. Streams for GitHub Copilot is the first host.*
 
-For optional personal use across repositories, you can copy those two `streams-v1` directories to `extensions/streams-v1` and `skills/streams-v1`, respectively, under `$COPILOT_HOME` (default `~/.copilot`). Use new destinations rather than overwriting an existing installation. Reload extensions and start a new conversation to discover the skill. Use one installation scope per session.
+![Streams panel](docs/panel-light.png)
+
+![Streams brand board](brand/brand-board.png)
+
+## What's in V1
+
+- **A canvas** for the GitHub Copilot app: a read-only, single-column list of topic cards with title, status in text, a short summary, last update, and linked session IDs. Cards update in place and never reorder. Follows the app's light and dark themes and works at narrow panel widths.
+- **Four agent tools**: `streams_list_topics`, `streams_create_topic`, `streams_update_topic`, `streams_archive_topic`.
+- **A companion skill** (`skills/streams/SKILL.md`) that tells the orchestrator when to create, update and archive topics, and what each status means.
+- **A host-independent store** (`extension/src/store.mjs`) with validation, atomic writes, serialized mutations and session isolation. It has no Copilot dependency.
+
+Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
+
+## Install
+
+Requires the GitHub Copilot app, plus Node 22+ to run the tests.
+
+```sh
+git clone https://github.com/BranonConor/streams.git
+cd streams
+npm run install:user   # copies into ~/.copilot/extensions and ~/.copilot/skills
+# or: npm run install:link   to symlink while developing
+```
+
+Then reload extensions in the app (or start a new session). `COPILOT_HOME` is respected if set.
 
 ## Use
 
-In a supported top-level session, say **“Use the Streams V1 skill and open the Streams V1 panel to track these workstreams.”** This extension uses `streams-v1` as its canvas ID and `streams_v1_*` for its four topic tools to avoid mixing state with the app's own Streams. The orchestrator lists topics before creating one, updates it in place when evidence changes, and archives it only when it no longer needs to be visible.
+In a top-level session where you orchestrate work, say something like *"Open Streams and track these workstreams."* The orchestrator opens the panel and curates topics as it delegates, hears back from children, and answers your questions.
 
-To preview the design without writing any conversation state, ask for the **Streams V1 sample panel** (`open_canvas` with `canvasId: "streams-v1"`, a new `instanceId`, and `input: { sample: true }`). The panel labels the bundled example topics as sample data.
+To open it directly, or preview with sample data:
 
-- **Local state:** the app's persistent session workspace stores `files/streams-v1/topics.json`. Reopening the panel reads that same session's state. A session without a persistent workspace cannot use live topics. The extension does not import earlier personal installs or the app's own Streams data.
-- **Meaningful changes only:** statuses are Pending, In progress, Needs input, Blocked, and Completed. No-op patches leave timestamps unchanged; reports with an `observedAt` older than the latest recorded evidence are rejected.
-- **Not a background monitor:** the panel changes after the orchestrator receives evidence and successfully calls a topic tool. It does not subscribe to child sessions, read their transcripts, or infer completion from a session ending. It uses a read-only loopback renderer; there is no external service.
+```text
+open_canvas({ canvasId: "streams", instanceId: "streams" })
+open_canvas({ canvasId: "streams", instanceId: "streams-sample", input: { sample: true } })
+```
+
+Sample mode is labelled "Sample data. Not live activity." and never touches real state.
+
+## How it behaves
+
+- **Per-conversation state.** Topics are stored in the session's own folder (`<session>/streams/topics.json`) and tagged with its session ID. A file from another session is refused, not shown.
+- **No duplicates.** Creating a topic whose title matches an active one (ignoring case and punctuation) fails and returns the existing topic so the agent updates it instead.
+- **Honest timestamps.** `updatedAt` only moves on a real change. A no-op update writes nothing.
+- **Out-of-order reports.** If an update carries an `observedAt` older than the topic's latest evidence, it is rejected as `stale_report`, so a late message can't roll back newer understanding. Omitting `observedAt` allows a deliberate correction.
+- **Persist, then render.** A mutation only succeeds after it is on disk; the panel renders that saved state, pushed over Server-Sent Events.
+- **Clear errors.** Failures return a code (`invalid_input`, `invalid_status`, `unknown_topic`, `duplicate_topic`, `stale_report`, `session_mismatch`, `corrupt_state`) and say the display was not updated.
+
+## Verified platform behavior
+
+Checked against the Copilot app's bundled SDK docs and in a live app session:
+
+- Canvases and tools are declared in `extension.json` and registered with `joinSession` from `@microsoft/copilot-sdk/extension`. The canvas icon must be a PNG.
+- The panel is a loopback HTTP page with no privileged bridge to the app, so it is read-only and talks only to its own server.
+- Tool calls receive the calling session's ID, which is how state stays isolated per conversation.
+- **Updates happen only when the orchestrator processes new information and calls a tool.** Child reports reach the panel when the root receives them, not continuously. Each card shows its last update time rather than implying live progress.
+- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams`) alongside the extension, since extensions that start on demand can't contribute skills.
+
+Not yet verified: a full live run with a root and three concurrent child workstreams.
 
 ## Develop
 
-Run `npm test` with Node 22+ for deterministic topic and loopback renderer tests. The [product proposal](docs/PROPOSAL.md) describes the design and V1 scope. The three-concurrent-child dogfood requires separate approval and is not part of the fixture checks.
+```sh
+npm test   # deterministic store tests with fixture data
+```
 
-Verified in a local Copilot app project session: dormant discovery, canvas opening, invalid input rejection, and the topic list tool. The labelled sample renderer was also checked in Chromium at 280 px in dark mode and 480 px in light mode.
+```
+extension/            the Copilot extension (installed to ~/.copilot/extensions/streams)
+  extension.json      canvas and tool declarations
+  extension.mjs       host wiring
+  src/store.mjs       portable domain store
+  src/host.mjs        Copilot storage adapter
+  src/server.mjs      loopback panel server
+  ui/                 panel HTML, CSS, JS and brand assets
+  fixtures/           sample topics (never shown as live)
+skills/streams/       companion skill for the orchestrator
+brand/                logos, brand board, guidelines, tokens
+docs/                 product proposal and original build prompt
+test/                 store tests
+```
+
+## Not in V1
+
+No billing, login, database, custom orchestration, per-topic chats, knowledge graph, analytics, direct agent event hooks or cross-host adapters. See `docs/PROPOSAL.md` for future ideas.
 
 ## License
 
-Code is [MIT licensed](LICENSE). The Streams name, logos, and [brand assets](brand/GUIDELINES.md) belong to HappyMachines and are not covered by the code license. Fonts are not redistributed.
+Code is MIT licensed. The Streams name, logos and brand assets belong to HappyMachines and are not covered by the code license. Typefaces (Cormorant Garamond, Manrope) are not redistributed; the UI falls back to system fonts.

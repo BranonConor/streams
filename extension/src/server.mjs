@@ -3,7 +3,6 @@
 // The panel is read-only: it fetches persisted state and receives a fresh
 // snapshot over Server-Sent Events after every successful write.
 
-import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
@@ -18,6 +17,7 @@ const assets = new Map([
     ["/tokens.css", "tokens.css"],
     ["/lockup-light.svg", "lockup-horizontal-deepwater.svg"],
     ["/lockup-dark.svg", "lockup-horizontal-mist.svg"],
+    ["/mark.svg", "mark-deepwater.svg"],
 ]);
 
 const types = {
@@ -32,9 +32,6 @@ const types = {
  */
 export async function startViewServer(source) {
     const clients = new Set();
-    const prefix = `/${randomUUID()}`;
-    let host;
-    let revision = 0;
 
     const payload = async () => {
         try {
@@ -44,18 +41,15 @@ export async function startViewServer(source) {
         }
     };
 
-    const frame = (data) => `data: ${JSON.stringify(data)}\n\n`;
+    const unsubscribe = source.subscribe?.((state) => {
+        const data = `data: ${JSON.stringify({ ok: true, sample: source.sample, state })}\n\n`;
+        for (const res of clients) res.write(data);
+    });
 
     const server = createServer(async (req, res) => {
+        const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1");
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Referrer-Policy", "no-referrer");
-
-        if (req.headers.host !== host || !req.url?.startsWith(`${prefix}/`)) {
-            res.writeHead(404).end();
-            return;
-        }
-        const pathname = req.url.slice(prefix.length).split("?", 1)[0];
 
         if (req.method !== "GET") {
             res.writeHead(405).end();
@@ -74,16 +68,13 @@ export async function startViewServer(source) {
                 "Cache-Control": "no-store",
                 Connection: "keep-alive",
             });
+            res.write(`data: ${JSON.stringify(await payload())}\n\n`);
             clients.add(res);
             const keepAlive = setInterval(() => res.write(": keep-alive\n\n"), 25_000);
-            res.on("close", () => {
+            req.on("close", () => {
                 clearInterval(keepAlive);
                 clients.delete(res);
             });
-            const startRevision = revision;
-            const initial = await payload();
-            // A committed update may already have sent a newer snapshot.
-            if (!res.destroyed && revision === startRevision) res.write(frame(initial));
             return;
         }
 
@@ -101,23 +92,11 @@ export async function startViewServer(source) {
         }
     });
 
-    await new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", () => {
-            server.off("error", reject);
-            resolve();
-        });
-    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address();
-    host = `127.0.0.1:${port}`;
-    const unsubscribe = source.subscribe?.((state) => {
-        revision += 1;
-        const data = frame({ ok: true, sample: source.sample, state });
-        for (const res of clients) res.write(data);
-    });
 
     return {
-        url: `http://${host}${prefix}/`,
+        url: `http://127.0.0.1:${port}/`,
         async close() {
             unsubscribe?.();
             for (const res of clients) res.end();

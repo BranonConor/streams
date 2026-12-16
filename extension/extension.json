@@ -3,9 +3,9 @@
   "initialization": "module",
   "canvases": [
     {
-      "id": "streams-v1",
-      "displayName": "Streams V1",
-      "description": "HappyMachines' side panel for this conversation's topics; curate it with the streams_v1_* tools.",
+      "id": "streams",
+      "displayName": "Streams",
+      "description": "Calm side-panel view of the topics this orchestrator is tracking; curate it with the streams_* topic tools.",
       "icon": "ui/mark.png",
       "inputSchema": {
         "type": "object",
@@ -21,7 +21,7 @@
   ],
   "tools": [
     {
-      "name": "streams_v1_list_topics",
+      "name": "streams_list_topics",
       "description": "List the Streams topics for this conversation in stable creation order. Call before creating topics so an existing subject is updated rather than duplicated.",
       "parameters": {
         "type": "object",
@@ -32,7 +32,7 @@
       }
     },
     {
-      "name": "streams_v1_create_topic",
+      "name": "streams_create_topic",
       "description": "Create a Streams topic for a distinct, durable subject the user benefits from tracking (a workstream or an ongoing discussion). Not for every message or minor update. The store assigns the id and timestamps.",
       "parameters": {
         "type": "object",
@@ -52,14 +52,14 @@
       }
     },
     {
-      "name": "streams_v1_update_topic",
+      "name": "streams_update_topic",
       "description": "Patch an existing Streams topic in place by id after a meaningful report, decision, question, failure or verified completion. Unchanged values are a no-op. Rejects reports older than the topic's latest evidence when observedAt is given.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id"],
         "properties": {
-          "id": { "type": "string", "description": "Topic id from streams_v1_list_topics or streams_v1_create_topic." },
+          "id": { "type": "string", "description": "Topic id from streams_list_topics or streams_create_topic." },
           "title": { "type": "string" },
           "summary": { "type": "string", "description": "Replacement summary of the current situation. For needs_input, state the question; for blocked, state what blocks it." },
           "status": { "type": "string", "enum": ["pending", "in_progress", "needs_input", "blocked", "completed"] },
@@ -69,7 +69,7 @@
       }
     },
     {
-      "name": "streams_v1_archive_topic",
+      "name": "streams_archive_topic",
       "description": "Archive a Streams topic so it leaves the active view without deleting its history. Use when the user no longer needs to see it, not merely because it completed.",
       "parameters": {
         "type": "object",

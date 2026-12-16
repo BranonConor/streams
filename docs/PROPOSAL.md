@@ -153,4 +153,4 @@ Addressable topic mentions and scoped questions; per-topic historical deltas and
 - [Working with agent sessions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/agent-sessions)
 - [Packaging customizations as plugins](https://docs.github.com/en/copilot/concepts/customizations/plugins)
 
-Streams V1 uses a repository-scoped canvas under `.github/extensions` and a companion skill under `.github/skills`. See the [README](../README.md) for verified behavior, setup, and optional personal installation.
+Docs describe user-scope canvases under ~/.copilot/extensions and repository-scope under .github/extensions; use a personal install first. The canvas builder may generate package metadata, an extension entry, and artifacts using its supported conventions. Rely on the installed app and current documentation, not guessed SDK methods. A skill can be packaged with the canvas if supported; if not, initially use explicit session instructions reflecting the same policy.
