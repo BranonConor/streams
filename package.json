@@ -1,0 +1,16 @@
+{
+  "name": "streams",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Many streams. One clear view. A calm topic view for agent orchestration, by HappyMachines.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/",
+    "install:user": "bash scripts/install.sh",
+    "install:link": "bash scripts/install.sh --link"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,319 @@
+// Streams topic store: the host-independent domain contract.
+//
+// The orchestrator owns the meaning of each topic; this module only validates,
+// persists and broadcasts the state it is given. Nothing here depends on
+// Copilot APIs so another host adapter could reuse it unchanged.
+
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
+export const SCHEMA_VERSION = 1;
+export const STATUSES = ["pending", "in_progress", "needs_input", "blocked", "completed"];
+
+export const LIMITS = {
+    title: 80,
+    summary: 600,
+    sessionIds: 20,
+    sessionId: 200,
+    topics: 200,
+};
+
+/** Error with a stable machine-readable code the orchestrator can act on. */
+export class TopicStoreError extends Error {
+    constructor(code, message, details) {
+        super(message);
+        this.name = "TopicStoreError";
+        this.code = code;
+        this.details = details;
+    }
+}
+
+const fail = (code, message, details) => {
+    throw new TopicStoreError(code, message, details);
+};
+
+function cleanText(value, field, max) {
+    if (typeof value !== "string") fail("invalid_input", `${field} must be a string.`);
+    const text = value.replace(/\s+/g, " ").trim();
+    if (!text) fail("invalid_input", `${field} must not be empty.`);
+    if (text.length > max) fail("invalid_input", `${field} must be ${max} characters or fewer.`);
+    return text;
+}
+
+function cleanStatus(value) {
+    if (!STATUSES.includes(value)) {
+        fail("invalid_status", `status must be one of: ${STATUSES.join(", ")}.`);
+    }
+    return value;
+}
+
+function cleanSessionIds(value) {
+    if (!Array.isArray(value)) fail("invalid_input", "sessionIds must be an array of strings.");
+    if (value.length > LIMITS.sessionIds) {
+        fail("invalid_input", `sessionIds may contain at most ${LIMITS.sessionIds} entries.`);
+    }
+    const ids = value.map((id) => cleanText(id, "sessionIds entry", LIMITS.sessionId));
+    return [...new Set(ids)];
+}
+
+function cleanTimestamp(value, field) {
+    if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+        fail("invalid_input", `${field} must be an ISO 8601 timestamp.`);
+    }
+    return new Date(value).toISOString();
+}
+
+/** Titles that only differ by case, spacing or punctuation are the same subject. */
+export function normalizeTitle(title) {
+    return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function slugify(title) {
+    const slug = title
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40)
+        .replace(/-+$/g, "");
+    return slug || "topic";
+}
+
+const sameList = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
+
+function emptyState(sessionId) {
+    return { schemaVersion: SCHEMA_VERSION, orchestratorSessionId: sessionId, topics: [] };
+}
+
+function checkLoadedState(state, sessionId, filePath) {
+    if (!state || typeof state !== "object" || !Array.isArray(state.topics)) {
+        fail("corrupt_state", `Topic file is not valid Streams state: ${filePath}`);
+    }
+    if (state.schemaVersion !== SCHEMA_VERSION) {
+        fail("unsupported_schema", `Unsupported schemaVersion ${state.schemaVersion} in ${filePath}`);
+    }
+    // A file from another conversation must never be shown or edited here.
+    if (state.orchestratorSessionId !== sessionId) {
+        fail(
+            "session_mismatch",
+            `Topic file belongs to session ${state.orchestratorSessionId}, not ${sessionId}.`,
+        );
+    }
+    return state;
+}
+
+/**
+ * Create a store bound to one orchestrator session and one file.
+ *
+ * Mutations are queued so concurrent tool calls never interleave, and each
+ * write lands via temp-file rename so a crash can't leave half a file.
+ * A mutation only resolves after its state is on disk.
+ */
+export function createTopicStore({ filePath, sessionId, now = () => new Date() }) {
+    if (!filePath) throw new Error("filePath is required");
+    if (!sessionId) throw new Error("sessionId is required");
+
+    let state;
+    let queue = Promise.resolve();
+    const listeners = new Set();
+
+    const timestamp = () => now().toISOString();
+
+    async function load() {
+        if (state) return state;
+        let raw;
+        try {
+            raw = await readFile(filePath, "utf8");
+        } catch (error) {
+            if (error.code === "ENOENT") {
+                state = emptyState(sessionId);
+                return state;
+            }
+            throw error;
+        }
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            fail("corrupt_state", `Topic file is not valid JSON: ${filePath}`);
+        }
+        state = checkLoadedState(parsed, sessionId, filePath);
+        return state;
+    }
+
+    async function persist(next) {
+        await mkdir(dirname(filePath), { recursive: true });
+        const temp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+        await writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+        await rename(temp, filePath);
+        state = next;
+        for (const listener of listeners) {
+            try {
+                listener(snapshot());
+            } catch {
+                // A broken view must not fail the orchestrator's mutation.
+            }
+        }
+    }
+
+    function snapshot() {
+        return structuredClone(state ?? emptyState(sessionId));
+    }
+
+    function serialized(work) {
+        const run = queue.then(work);
+        queue = run.catch(() => {});
+        return run;
+    }
+
+    function findTopic(current, id) {
+        if (typeof id !== "string" || !id) fail("invalid_input", "id is required.");
+        const topic = current.topics.find((item) => item.id === id);
+        if (!topic) fail("unknown_topic", `No topic with id "${id}". Call list_topics first.`);
+        return topic;
+    }
+
+    function uniqueId(current, title) {
+        const base = slugify(title);
+        const taken = new Set(current.topics.map((topic) => topic.id));
+        if (!taken.has(base)) return base;
+        let n = 2;
+        while (taken.has(`${base}-${n}`)) n += 1;
+        return `${base}-${n}`;
+    }
+
+    return {
+        sessionId,
+        filePath,
+
+        async list({ includeArchived = false } = {}) {
+            await serialized(load);
+            const topics = snapshot().topics;
+            return includeArchived ? topics : topics.filter((topic) => !topic.archived);
+        },
+
+        async state() {
+            await serialized(load);
+            return snapshot();
+        },
+
+        create(input = {}) {
+            return serialized(async () => {
+                const current = await load();
+                const title = cleanText(input.title, "title", LIMITS.title);
+                const summary = cleanText(input.summary, "summary", LIMITS.summary);
+                const status = cleanStatus(input.status ?? "pending");
+                const sessionIds = cleanSessionIds(input.sessionIds ?? []);
+                const observedAt =
+                    input.observedAt === undefined ? undefined : cleanTimestamp(input.observedAt, "observedAt");
+
+                const key = normalizeTitle(title);
+                const existing = current.topics.find(
+                    (topic) => !topic.archived && normalizeTitle(topic.title) === key,
+                );
+                if (existing) {
+                    fail(
+                        "duplicate_topic",
+                        `An active topic for "${existing.title}" already exists (id "${existing.id}"). Update it instead.`,
+                        { topic: structuredClone(existing) },
+                    );
+                }
+                if (current.topics.length >= LIMITS.topics) {
+                    fail("too_many_topics", `A session may hold at most ${LIMITS.topics} topics.`);
+                }
+
+                const at = timestamp();
+                const topic = {
+                    id: uniqueId(current, title),
+                    title,
+                    summary,
+                    status,
+                    sessionIds,
+                    createdAt: at,
+                    updatedAt: at,
+                };
+                if (observedAt) topic.observedAt = observedAt;
+
+                await persist({ ...current, topics: [...current.topics, topic] });
+                return { changed: true, topic: structuredClone(topic) };
+            });
+        },
+
+        update(input = {}) {
+            return serialized(async () => {
+                const current = await load();
+                const topic = findTopic(current, input.id);
+                const patch = {};
+                if (input.title !== undefined) patch.title = cleanText(input.title, "title", LIMITS.title);
+                if (input.summary !== undefined) {
+                    patch.summary = cleanText(input.summary, "summary", LIMITS.summary);
+                }
+                if (input.status !== undefined) patch.status = cleanStatus(input.status);
+                if (input.sessionIds !== undefined) patch.sessionIds = cleanSessionIds(input.sessionIds);
+                if (Object.keys(patch).length === 0) {
+                    fail("invalid_input", "Provide at least one of title, summary, status or sessionIds.");
+                }
+
+                // Arrival order is not event order. A report about an earlier
+                // moment must not silently replace newer understanding.
+                let observedAt;
+                if (input.observedAt !== undefined) {
+                    observedAt = cleanTimestamp(input.observedAt, "observedAt");
+                    if (topic.observedAt && Date.parse(observedAt) < Date.parse(topic.observedAt)) {
+                        fail(
+                            "stale_report",
+                            `This report (${observedAt}) is older than the topic's latest evidence (${topic.observedAt}). ` +
+                                "Reconcile it with the current state; omit observedAt to apply a deliberate correction.",
+                            { topic: structuredClone(topic) },
+                        );
+                    }
+                }
+
+                if (patch.title !== undefined && normalizeTitle(patch.title) !== normalizeTitle(topic.title)) {
+                    const clash = current.topics.find(
+                        (other) =>
+                            other.id !== topic.id &&
+                            !other.archived &&
+                            normalizeTitle(other.title) === normalizeTitle(patch.title),
+                    );
+                    if (clash) {
+                        fail("duplicate_topic", `Another active topic is already titled "${clash.title}" (id "${clash.id}").`);
+                    }
+                }
+
+                const changed = Object.entries(patch).some(([field, value]) =>
+                    Array.isArray(value) ? !sameList(value, topic[field]) : value !== topic[field],
+                );
+                if (!changed) return { changed: false, topic: structuredClone(topic) };
+
+                const next = { ...topic, ...patch, updatedAt: timestamp() };
+                if (observedAt) next.observedAt = observedAt;
+                await persist({
+                    ...current,
+                    topics: current.topics.map((item) => (item.id === topic.id ? next : item)),
+                });
+                return { changed: true, topic: structuredClone(next) };
+            });
+        },
+
+        archive(input = {}) {
+            return serialized(async () => {
+                const current = await load();
+                const topic = findTopic(current, input.id);
+                if (topic.archived) return { changed: false, topic: structuredClone(topic) };
+                const next = { ...topic, archived: true, updatedAt: timestamp() };
+                await persist({
+                    ...current,
+                    topics: current.topics.map((item) => (item.id === topic.id ? next : item)),
+                });
+                return { changed: true, topic: structuredClone(next) };
+            });
+        },
+
+        /** Subscribe to persisted state. Returns an unsubscribe function. */
+        subscribe(listener) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+    };
+}

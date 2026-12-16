@@ -1,0 +1,228 @@
+/* Streams panel. Brand tokens come from tokens.css; host theme tokens win
+   where they exist so the panel sits naturally inside the Copilot app. */
+
+:root {
+  --status-bar-color: var(--background-color-default, var(--streams-mist));
+  --s-ground: var(--background-color-default, var(--streams-mist));
+  --s-text: var(--text-color-default, var(--streams-deepwater));
+  --s-muted: var(--text-color-muted, #4c5a57);
+  --s-border: var(--border-color-default, var(--streams-riverstone));
+  --s-card: color-mix(in srgb, var(--streams-mist) 60%, var(--s-ground));
+  --s-accent: var(--streams-current);
+  --s-focus: var(--color-focus-outline, var(--streams-current));
+  color-scheme: light;
+}
+
+/* Dark status pairs are separately chosen for contrast on dark grounds.
+   The host sets data-color-mode; the media query covers standalone use. */
+:root[data-color-mode="dark"] {
+  color-scheme: dark;
+  --s-ground: var(--background-color-default, var(--streams-deepwater));
+  --s-text: var(--text-color-default, var(--streams-mist));
+  --s-muted: var(--text-color-muted, #b4c2bd);
+  --s-border: var(--border-color-default, #2e4645);
+  --s-card: color-mix(in srgb, var(--streams-deepwater) 55%, var(--s-ground));
+  --s-accent: var(--streams-foam);
+  --status-bar-color: var(--background-color-default, var(--streams-deepwater));
+  --streams-status-pending-fg: #d3d9d5;
+  --streams-status-pending-bg: #2b3634;
+  --streams-status-in-progress-fg: #b3dedc;
+  --streams-status-in-progress-bg: #1d3d3e;
+  --streams-status-needs-input-fg: #f0d397;
+  --streams-status-needs-input-bg: #3e3220;
+  --streams-status-blocked-fg: #f4bcb1;
+  --streams-status-blocked-bg: #462720;
+  --streams-status-completed-fg: #bfe0c8;
+  --streams-status-completed-bg: #1f3b2b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode]) {
+    color-scheme: dark;
+    --s-ground: var(--streams-deepwater);
+    --s-text: var(--streams-mist);
+    --s-muted: #b4c2bd;
+    --s-border: #2e4645;
+    --s-card: #1a3433;
+    --s-accent: var(--streams-foam);
+    --status-bar-color: var(--streams-deepwater);
+    --streams-status-pending-fg: #d3d9d5;
+    --streams-status-pending-bg: #2b3634;
+    --streams-status-in-progress-fg: #b3dedc;
+    --streams-status-in-progress-bg: #1d3d3e;
+    --streams-status-needs-input-fg: #f0d397;
+    --streams-status-needs-input-bg: #3e3220;
+    --streams-status-blocked-fg: #f4bcb1;
+    --streams-status-blocked-bg: #462720;
+    --streams-status-completed-fg: #bfe0c8;
+    --streams-status-completed-bg: #1f3b2b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--s-ground);
+  color: var(--s-text);
+  font-family: var(--streams-font-ui), var(--font-sans, system-ui), sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 16px 16px 12px;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--s-border);
+}
+
+.brand { margin: 0; line-height: 0; }
+.lockup { width: 140px; height: auto; }
+.lockup--dark { display: none; }
+:root[data-color-mode="dark"] .lockup--light { display: none; }
+:root[data-color-mode="dark"] .lockup--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode]) .lockup--light { display: none; }
+  :root:not([data-color-mode]) .lockup--dark { display: block; }
+}
+
+.count {
+  margin: 0;
+  color: var(--s-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.banner {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--streams-status-pending-bg);
+  color: var(--streams-status-pending-fg);
+}
+.banner--warn {
+  background: var(--streams-status-needs-input-bg);
+  color: var(--streams-status-needs-input-fg);
+}
+
+main { flex: 1; }
+
+.topics {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.topic {
+  border: 1px solid var(--s-border);
+  border-radius: 10px;
+  background: var(--s-card);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.topic__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.topic__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  flex: none;
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.status--pending { color: var(--streams-status-pending-fg); background: var(--streams-status-pending-bg); }
+.status--in_progress { color: var(--streams-status-in-progress-fg); background: var(--streams-status-in-progress-bg); }
+.status--needs_input { color: var(--streams-status-needs-input-fg); background: var(--streams-status-needs-input-bg); }
+.status--blocked { color: var(--streams-status-blocked-fg); background: var(--streams-status-blocked-bg); }
+.status--completed { color: var(--streams-status-completed-fg); background: var(--streams-status-completed-bg); }
+
+.topic__summary {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.topic__meta {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+
+.topic__sessions code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+/* A brief, quiet acknowledgement that a card changed. No movement. */
+.topic--changed { animation: settle 1.6s ease-out; }
+@keyframes settle {
+  from { border-color: var(--s-accent); }
+  to { border-color: var(--s-border); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic--changed { animation: none; }
+}
+
+.empty {
+  margin: 28px 0 0;
+  color: var(--s-muted);
+  text-align: center;
+  font-family: var(--streams-font-display);
+  font-size: 18px;
+}
+
+.archived { margin-top: 18px; }
+.archived > summary {
+  cursor: pointer;
+  color: var(--s-muted);
+  font-size: 13px;
+  border-radius: 4px;
+}
+.topics--archived .topic { opacity: 0.8; }
+
+:focus-visible {
+  outline: 2px solid var(--s-focus);
+  outline-offset: 2px;
+}
+
+.footnote {
+  margin-top: 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s-border);
+  color: var(--s-muted);
+  font-size: 12px;
+}
+.footnote p { margin: 0; }
+.attribution {
+  margin-top: 2px !important;
+  font-family: var(--streams-font-display);
+  font-size: 13px;
+}

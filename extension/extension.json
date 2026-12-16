@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "streams",
+      "displayName": "Streams",
+      "description": "Calm side-panel view of the topics this orchestrator is tracking; curate it with the streams_* topic tools.",
+      "icon": "ui/mark.png",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sample": {
+            "type": "boolean",
+            "description": "Show bundled sample topics, clearly labelled as sample data, instead of this session's topics."
+          }
+        }
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "streams_list_topics",
+      "description": "List the Streams topics for this conversation in stable creation order. Call before creating topics so an existing subject is updated rather than duplicated.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "includeArchived": { "type": "boolean", "description": "Also return archived topics." }
+        }
+      }
+    },
+    {
+      "name": "streams_create_topic",
+      "description": "Create a Streams topic for a distinct, durable subject the user benefits from tracking (a workstream or an ongoing discussion). Not for every message or minor update. The store assigns the id and timestamps.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "summary"],
+        "properties": {
+          "title": { "type": "string", "description": "Short, stable subject name, e.g. \"Authentication\". Max 80 characters." },
+          "summary": { "type": "string", "description": "One or two sentences on the current situation, not a log. Max 600 characters." },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "in_progress", "needs_input", "blocked", "completed"],
+            "description": "Semantic status based on evidence. Defaults to pending."
+          },
+          "sessionIds": { "type": "array", "items": { "type": "string" }, "description": "Child session IDs that inform this topic, only when actually known." },
+          "observedAt": { "type": "string", "description": "ISO 8601 time the underlying evidence was observed, when known." }
+        }
+      }
+    },
+    {
+      "name": "streams_update_topic",
+      "description": "Patch an existing Streams topic in place by id after a meaningful report, decision, question, failure or verified completion. Unchanged values are a no-op. Rejects reports older than the topic's latest evidence when observedAt is given.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "Topic id from streams_list_topics or streams_create_topic." },
+          "title": { "type": "string" },
+          "summary": { "type": "string", "description": "Replacement summary of the current situation. For needs_input, state the question; for blocked, state what blocks it." },
+          "status": { "type": "string", "enum": ["pending", "in_progress", "needs_input", "blocked", "completed"] },
+          "sessionIds": { "type": "array", "items": { "type": "string" }, "description": "Replaces the linked child session IDs." },
+          "observedAt": { "type": "string", "description": "ISO 8601 time the reported evidence was observed. Omit for a deliberate correction." }
+        }
+      }
+    },
+    {
+      "name": "streams_archive_topic",
+      "description": "Archive a Streams topic so it leaves the active view without deleting its history. Use when the user no longer needs to see it, not merely because it completed.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" }
+        }
+      }
+    }
+  ]
+}

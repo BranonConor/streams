@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "orchestratorSessionId": "fixture-only",
+  "topics": [
+    {"id":"auth","title":"Authentication","summary":"Shared middleware migration is underway. Preserving existing sessions is a requirement; verification is pending.","status":"in_progress","sessionIds":["fixture-auth"],"createdAt":"2026-12-16T19:00:00Z","updatedAt":"2026-12-16T19:12:00Z"},
+    {"id":"schema","title":"Database schema","summary":"Choose between a new column and a separate table before proceeding.","status":"needs_input","sessionIds":["fixture-data"],"createdAt":"2026-12-16T19:01:00Z","updatedAt":"2026-12-16T19:10:00Z"},
+    {"id":"components","title":"Shared components","summary":"Six components migrated to existing tokens. Component tests passed.","status":"completed","sessionIds":["fixture-ui"],"createdAt":"2026-12-16T19:02:00Z","updatedAt":"2026-12-16T19:08:00Z"}
+  ]
+}

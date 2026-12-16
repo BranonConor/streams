@@ -1,0 +1,20 @@
+:root {
+  --streams-deepwater: #142B2B;
+  --streams-current: #437B7E;
+  --streams-sage: #A5C4B6;
+  --streams-riverstone: #D8D8CC;
+  --streams-mist: #F5F4EF;
+  --streams-foam: #C5D9D0;
+  --streams-status-pending-fg: #495653;
+  --streams-status-pending-bg: #E7E9E4;
+  --streams-status-in-progress-fg: #23565A;
+  --streams-status-in-progress-bg: #DCECEB;
+  --streams-status-needs-input-fg: #75541C;
+  --streams-status-needs-input-bg: #F4E9CF;
+  --streams-status-blocked-fg: #813B32;
+  --streams-status-blocked-bg: #F5E1DA;
+  --streams-status-completed-fg: #2D5A42;
+  --streams-status-completed-bg: #E0EDE3;
+  --streams-font-display: "Cormorant Garamond", Georgia, serif;
+  --streams-font-ui: "Manrope", system-ui, sans-serif;
+}

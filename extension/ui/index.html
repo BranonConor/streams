@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Streams</title>
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <h1 class="brand">
+        <img class="lockup lockup--light" src="/lockup-light.svg" alt="Streams" width="140" height="36" />
+        <img class="lockup lockup--dark" src="/lockup-dark.svg" alt="" aria-hidden="true" width="140" height="36" />
+      </h1>
+      <p class="count" id="count" aria-live="polite"></p>
+    </header>
+
+    <p class="banner" id="sample-banner" hidden>Sample data. Not live activity.</p>
+    <p class="banner banner--warn" id="connection" role="status" hidden></p>
+    <p class="banner banner--warn" id="error" role="alert" hidden></p>
+
+    <main>
+      <ol class="topics" id="topics" aria-label="Topics"></ol>
+
+      <p class="empty" id="empty" hidden>Topics will appear as this conversation develops.</p>
+
+      <details class="archived" id="archived" hidden>
+        <summary id="archived-label">Archived</summary>
+        <ol class="topics topics--archived" id="archived-topics" aria-label="Archived topics"></ol>
+      </details>
+    </main>
+
+    <footer class="footnote">
+      <p id="freshness">Updated when the orchestrator processes new information.</p>
+      <p class="attribution">A HappyMachines experiment</p>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
