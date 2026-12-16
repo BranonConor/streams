@@ -206,18 +206,44 @@ function toggleHistory(event, details, list) {
 
 // Seeding hands off to the agent, which can take a while to read the history.
 // The button stays disabled until proposals arrive (the empty state then hides).
-$("seed").addEventListener("click", async () => {
-    const button = $("seed");
-    button.disabled = true;
-    button.textContent = "Asked Copilot to seed…";
-    $("seed-hint").textContent = "Copilot is reading this conversation. Proposed streams will appear here for you to approve.";
+// While Copilot seeds, the empty state becomes a loader drawn from the Streams
+// mark. It stays until the first proposal arrives; after a few minutes it offers
+// to ask again, since the agent may be busy or may have found nothing to seed.
+const SEED_WAIT_MS = 3 * 60 * 1000;
+let seedingSince = 0;
+let seedTimer;
+
+function showSeeding(since) {
+    seedingSince = since;
+    $("seed-area").hidden = true;
+    $("empty-intro").hidden = true;
+    $("seeding").hidden = false;
+    const slow = Date.now() - since > SEED_WAIT_MS;
+    $("seed-retry").hidden = !slow;
+    $("seeding-status").textContent = slow ? "Still waiting on Copilot" : "Gathering your streams…";
+    $("seeding-hint").textContent = slow
+        ? "Copilot may be busy with something else, or may not have found ongoing work."
+        : "Copilot is reading this conversation. Proposed streams will appear here for you to approve.";
+    clearTimeout(seedTimer);
+    if (!slow) seedTimer = setTimeout(() => seedingSince && showSeeding(seedingSince), since + SEED_WAIT_MS - Date.now() + 50);
+}
+
+function hideSeeding() {
+    seedingSince = 0;
+    clearTimeout(seedTimer);
+    $("seeding").hidden = true;
+    $("empty-intro").hidden = false;
+    $("seed-area").hidden = readOnly;
+}
+
+async function requestSeed() {
+    showSeeding(Date.now());
     try {
         await post("/actions", { action: "seed" });
         $("announcer").textContent = "Asked Copilot to seed streams";
         $("error").textContent = "";
     } catch (error) {
-        button.disabled = false;
-        button.textContent = "Seed from this conversation";
+        hideSeeding();
         // Each session runs its own Streams process, and the panel's files are
         // read from disk, so an older process can serve a newer panel.
         $("error").textContent =
@@ -225,7 +251,9 @@ $("seed").addEventListener("click", async () => {
                 ? "This session is running an older Streams. Ask Copilot to reload extensions here, then try again."
                 : `Couldn't ask Copilot to seed: ${error.message}`;
     }
-});
+}
+$("seed").addEventListener("click", requestSeed);
+$("seed-retry").addEventListener("click", requestSeed);
 
 // Seeding proposes several streams at once; approving them should take one click.
 let pendingProposals = [];
@@ -578,7 +606,16 @@ function render(payload, { animate = true } = {}) {
 
     $("proposals").hidden = proposals.length === 0;
     $("approve-all").hidden = readOnly || proposals.length < 2;
-    $("seed-area").hidden = readOnly;
+    const anyTopics = topics.length > 0;
+    const requested = Number(payload.state.seedRequestedAt) || 0;
+    if (anyTopics) {
+        if (seedingSince) $("announcer").textContent = "Copilot proposed streams for you to review";
+        hideSeeding();
+    } else if (seedingSince || (requested && Date.now() - requested < 2 * SEED_WAIT_MS)) {
+        showSeeding(seedingSince || requested);
+    } else {
+        $("seed-area").hidden = readOnly;
+    }
     pendingProposals = proposals;
     $("empty").hidden = active.length + proposals.length > 0;
     $("active-count").textContent = String(active.length + proposals.length);

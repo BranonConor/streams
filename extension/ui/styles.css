@@ -247,6 +247,48 @@ main { flex: 1; }
 .empty p { margin: 0; }
 .empty .empty__hint { margin: 6px auto 0; max-width: 34ch; font-size: 13px; }
 .empty__seed .button { margin-top: 12px; }
+
+/* Seeding loader: the three currents of the mark, each carrying a soft pulse
+   toward the point where they meet, which glows as the light arrives. */
+.seeding { display: grid; justify-items: center; }
+.seeding__mark { overflow: visible; margin-bottom: 10px; }
+.seeding__mark path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.seeding__channels path { stroke: color-mix(in srgb, var(--streams-current) 22%, transparent); }
+.seeding__pulses path {
+  stroke: var(--streams-current);
+  stroke-dasharray: 18 100;
+  stroke-dashoffset: 18;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--streams-current) 70%, transparent));
+  animation: seed-flow 2.4s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+}
+.seeding__pulses path:nth-child(2) { animation-delay: 0.45s; }
+.seeding__pulses path:nth-child(3) { animation-delay: 0.9s; }
+.seeding__pool {
+  fill: var(--streams-current);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--streams-current) 80%, transparent));
+  transform-origin: 90px 43px;
+  animation: seed-pool 2.4s ease-in-out infinite 0.6s;
+}
+:root[data-theme="dark"] .seeding__pulses path,
+:root[data-theme="dark"] .seeding__pool { stroke: var(--streams-foam); }
+:root[data-theme="dark"] .seeding__pool { fill: var(--streams-foam); }
+:root[data-theme="dark"] .seeding__channels path { stroke: color-mix(in srgb, var(--streams-foam) 18%, transparent); }
+.seeding__title { margin: 0; color: var(--s-text); font-size: 15px; font-weight: 600; }
+.seeding__retry { margin-top: 12px; }
+@keyframes seed-flow {
+  0% { stroke-dashoffset: 18; opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes seed-pool {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seeding__pulses path { animation: none; stroke-dasharray: none; opacity: 0.55; }
+  .seeding__pool { animation: none; opacity: 0.8; }
+}
 .empty__seed .button:disabled { cursor: default; opacity: 0.7; border-color: var(--s-border); }
 .section-head {
   display: flex;

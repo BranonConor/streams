@@ -62,7 +62,25 @@
         </section>
         <ol class="topics" id="topics" role="list" aria-label="Active streams"></ol>
         <div class="empty" id="empty" hidden>
-          <p>Streams will appear as this conversation develops.</p>
+          <p id="empty-intro">Streams will appear as this conversation develops.</p>
+          <div class="seeding" id="seeding" hidden>
+            <svg class="seeding__mark" viewBox="0 0 100 56" width="132" height="74" aria-hidden="true">
+              <g class="seeding__channels">
+                <path pathLength="100" d="M10 12 C43 12 43 43 90 43"/>
+                <path pathLength="100" d="M10 29 C43 29 43 43 90 43"/>
+                <path pathLength="100" d="M10 47 C43 47 50 43 90 43"/>
+              </g>
+              <g class="seeding__pulses">
+                <path pathLength="100" d="M10 12 C43 12 43 43 90 43"/>
+                <path pathLength="100" d="M10 29 C43 29 43 43 90 43"/>
+                <path pathLength="100" d="M10 47 C43 47 50 43 90 43"/>
+              </g>
+              <circle class="seeding__pool" cx="90" cy="43" r="2.6"/>
+            </svg>
+            <p class="seeding__title" role="status" id="seeding-status">Gathering your streams…</p>
+            <p class="empty__hint" id="seeding-hint">Copilot is reading this conversation. Proposed streams will appear here for you to approve.</p>
+            <button class="button button--quiet seeding__retry" type="button" id="seed-retry" hidden>Ask again</button>
+          </div>
           <div class="empty__seed" id="seed-area">
             <p class="empty__hint" id="seed-hint">Already deep into work? Copilot can read this conversation and propose its ongoing streams.</p>
             <button class="button" type="button" id="seed">Seed from this conversation</button>

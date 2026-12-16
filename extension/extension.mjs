@@ -121,7 +121,8 @@ function sessionSource(ctxSession, sessionId) {
     const store = storeFor(ctxSession, sessionId);
     return {
         sample: false,
-        load: () => store.state(),
+        // seedRequestedAt lets a reloaded panel keep showing the seeding loader.
+        load: async () => ({ ...(await store.state()), seedRequestedAt: lastSeedAt || undefined }),
         subscribe: (fn) => store.subscribe(fn),
         act: async (action, input) => {
             const run = Object.hasOwn(panelActions, action) ? panelActions[action] : undefined;

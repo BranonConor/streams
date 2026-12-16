@@ -74,7 +74,7 @@ Copilot downloads Streams, installs it, and opens the panel. To update later, se
 
 The panel opens on the right. As Copilot works, it adds and updates cards for you.
 
-**Start from an existing chat.** If the chat already has lots of work in it, the empty panel shows a **Seed from this conversation** button. Click it, and Copilot suggests cards for the work that's still going. Approve the ones you want, one at a time or with **Approve all**.
+**Start from an existing chat.** If the chat already has lots of work in it, the empty panel shows a **Seed from this conversation** button. Click it, and the panel shows a flowing loader while Copilot reads back through the chat and suggests cards for the work that's still going. Approve the ones you want, one at a time or with **Approve all**.
 
 **Approve new cards.** When Copilot thinks something new has started, it suggests a card and tells you why. Click **Approve** to keep it or **Decline** to say no.
 
@@ -120,6 +120,6 @@ Curious how it works, or want to change it? See [How Streams works](docs/HOW-IT-
 
 ## License
 
-The code is MIT licensed. The Streams name, logo and brand assets belong to HappyMachines and aren't covered by the code license. The panel bundles the Manrope typeface under the SIL Open Font License (`extension/ui/fonts/OFL.txt`). The header photo is AI-generated for this project, following the brand photography brief.
+The code is MIT licensed. The Streams name, logo and brand assets belong to HappyMachines and aren't covered by the code license. The panel bundles the Manrope typeface under the SIL Open Font License (`extension/ui/fonts/OFL.txt`).
 
 *Streams by HappyMachines.*
