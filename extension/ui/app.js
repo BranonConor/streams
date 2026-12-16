@@ -222,8 +222,8 @@ function showSeeding(since) {
     $("seed-retry").hidden = !slow;
     $("seeding-status").textContent = slow ? "Still waiting on Copilot" : "Gathering your streams…";
     $("seeding-hint").textContent = slow
-        ? "Copilot may be busy with something else, or may not have found ongoing work."
-        : "Copilot is reading this conversation. Proposed streams will appear here for you to approve.";
+        ? "Copilot may be busy, or found nothing ongoing."
+        : "You'll approve each one.";
     clearTimeout(seedTimer);
     if (!slow) seedTimer = setTimeout(() => seedingSince && showSeeding(seedingSince), since + SEED_WAIT_MS - Date.now() + 50);
 }

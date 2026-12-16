@@ -251,6 +251,8 @@ main { flex: 1; }
 /* Seeding loader: the three currents of the mark, each carrying a soft pulse
    toward the point where they meet, which glows as the light arrives. */
 .seeding { display: grid; justify-items: center; }
+/* Layout rules above would otherwise override the hidden attribute. */
+[hidden] { display: none !important; }
 .seeding__mark { overflow: visible; margin-bottom: 10px; }
 .seeding__mark path { fill: none; stroke-width: 3; stroke-linecap: round; }
 .seeding__channels path { stroke: color-mix(in srgb, var(--streams-current) 22%, transparent); }
