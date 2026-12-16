@@ -97,7 +97,9 @@ async function post(path, body) {
         body: JSON.stringify(body),
     });
     const result = await response.json().catch(() => ({ ok: false, error: { message: "No response." } }));
-    if (!result.ok) throw new Error(result.error?.message ?? "Request failed.");
+    if (!result.ok) {
+        throw Object.assign(new Error(result.error?.message ?? "Request failed."), { code: result.error?.code });
+    }
     return result;
 }
 
@@ -168,7 +170,12 @@ $("seed").addEventListener("click", async () => {
     } catch (error) {
         button.disabled = false;
         button.textContent = "Seed from this conversation";
-        $("error").textContent = `Couldn't ask Copilot to seed: ${error.message}`;
+        // Each session runs its own Streams process, and the panel's files are
+        // read from disk, so an older process can serve a newer panel.
+        $("error").textContent =
+            error.code === "unknown_action"
+                ? "This session is running an older Streams. Ask Copilot to reload extensions here, then try again."
+                : `Couldn't ask Copilot to seed: ${error.message}`;
     }
 });
 
