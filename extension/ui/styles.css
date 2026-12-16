@@ -121,12 +121,6 @@ body {
 :root[data-theme="dark"] .lockup--light { display: none; }
 :root[data-theme="dark"] .lockup--dark { display: block; }
 
-.count {
-  margin: 0;
-  color: var(--s-muted);
-  font-size: 13px;
-  white-space: nowrap;
-}
 
 .banner {
   margin: 12px 0 0;

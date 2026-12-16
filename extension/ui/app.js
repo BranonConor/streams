@@ -581,7 +581,6 @@ function render(payload, { animate = true } = {}) {
     $("seed-area").hidden = readOnly;
     pendingProposals = proposals;
     $("empty").hidden = active.length + proposals.length > 0;
-    $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "stream" : "streams"}` : "";
     $("active-count").textContent = String(active.length + proposals.length);
     $("archived-count").textContent = String(archived.length);
     $("archived-empty").hidden = archived.length > 0;

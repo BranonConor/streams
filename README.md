@@ -1,118 +1,111 @@
-# streams
+![Streams: many streams, one clear view](docs/images/hero.jpg)
+
+# Streams
 
 **Many streams. One clear view.**
 
-Streams is a living view of the topics that emerge in long-running AI conversations. It helps you follow concurrent work, decisions and open questions without reconstructing their meaning from chat history.
+Streams is a side panel for the [GitHub Copilot app](https://github.com/features/copilot). When Copilot is juggling several pieces of work for you at once, Streams shows each one as a simple card: what it is, where it stands, and whether it needs you.
 
-When one orchestrator talks to you and delegates to several child sessions, the transcript interleaves everything. Streams keeps a calm side panel of topic cards beside it: each subject, its current state, and what needs you. The transcript stays the record of work; Streams is the view you glance at.
+You don't have to scroll back through a long chat to figure out what's going on. Just glance at the panel.
 
-*A HappyMachines experiment. Streams for GitHub Copilot is the first host.*
+![The Streams panel in light and dark mode](docs/images/light-and-dark.png)
 
-![Streams panel](docs/panel-light.png)
+## What you get
 
-![Streams brand board](brand/brand-board.png)
+- **One card per piece of work.** For example "Checkout redesign" or "Database migration". Copilot keeps each card up to date as it works.
+- **A clear status on every card.** In progress, needs input, blocked, pending or completed, always written out in words.
+- **You stay in charge.** Copilot can only *suggest* a new card. It shows up under "Awaiting your approval", and you decide whether to keep it.
+- **A short history.** Open "History" on any card to see what happened, newest first.
+- **A head start on old conversations.** Open Streams in a chat that's already full of work and click **Seed from this conversation**. Copilot reads back through the chat and suggests cards for the work that's still going.
+- **Quiet by design.** A soft glow drifts around cards that are active or waiting on you, and everything else stays still. Light and dark themes are both included.
 
-## What's in V1
+### What the statuses mean
 
-- **A canvas** for the GitHub Copilot app: a single-column list of stream cards with title, status chip (icon plus text), a short summary, last update, linked session IDs and a collapsed history. A small status dot sits beside each title. Cards update in place and never reorder. Active and Archived tabs keep a long archive from burying current work. Works at narrow panel widths.
-- **You approve new streams.** The agent can only *propose* a stream, with a reason. Proposals appear under "Awaiting your approval" with Approve and Decline buttons. Approved ones become normal streams; declined ones are archived and marked so the agent sees your answer.
-- **Card menu**: rename, archive, restore and delete (with a confirmation), usable from the keyboard. These are panel-only; the agent has no tool to delete streams or approve its own proposals.
-- **Display settings**: System, Light or Dark theme, and a switch for the flowing currents. Saved per user in `~/.copilot/extensions/streams/artifacts/preferences.json` and kept across reinstalls.
-- **Flowing currents**: a quiet WebGL glow, echoing the three lines of the Streams mark, drifts around two opposite corners of a live card. The corners, direction and rhythm come from the stream's id, so each card keeps its own look. It runs at 30 fps only while something is moving, stops when the panel is hidden, and shows a still frame when the system asks for reduced motion.
-- **What moves, and why.** Motion means "something is happening here", so only live states move:
-
-  | State | Dot | Current |
-  |---|---|---|
-  | In progress | Teal, slow breathing glow | Teal |
-  | Needs input | Amber, faster breathing glow | Amber, so it's clear the card wants you |
-  | Blocked | Terracotta, still | None. The work isn't moving, and the chip already says so |
-  | Pending | Hollow ring | None. Nothing has started |
-  | Completed | Sage, still | None. Settled work should go quiet |
-  | Proposed | Hollow accent ring | None, until you approve it |
-  | Archived | Muted, still | None |
-- **Four agent tools**: `streams_list_topics`, `streams_propose_topic`, `streams_update_topic`, `streams_archive_topic`.
-- **A companion skill** (`skills/streams/SKILL.md`) that tells the orchestrator when to create, update and archive topics, and what each status means.
-- **A seed skill** (`skills/streams-seed/SKILL.md`) for a one-time bootstrap: when Streams is opened in a conversation that already has history, the agent proposes the 2-4 ongoing workstreams it finds, and you approve them (one by one or with Approve all). The empty panel has a **Seed from this conversation** button that asks the agent to do this.
-- **A host-independent store** (`extension/src/store.mjs`) with validation, atomic writes, serialized mutations and session isolation. It has no Copilot dependency.
-
-Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
+| Status | What it means |
+|---|---|
+| **In progress** | Copilot is working on it right now. |
+| **Needs input** | Copilot is waiting for you. The card says what it needs. |
+| **Blocked** | Something is in the way. The card says what. |
+| **Pending** | Not started yet. |
+| **Completed** | Done and checked. |
 
 ## Install
 
-Requires the GitHub Copilot app, plus Node 22+ to run the tests.
+**You need:** the GitHub Copilot app on a Mac or Linux computer, and `git`. Windows hasn't been tested yet.
+
+1. **Download Streams.** Open a terminal and run:
+
+   ```sh
+   git clone https://github.com/BranonConor/streams.git
+   cd streams
+   ```
+
+2. **Install it.**
+
+   ```sh
+   ./scripts/install.sh
+   ```
+
+   This copies Streams into your Copilot folder (`~/.copilot`). Nothing else on your computer is changed.
+
+3. **Turn it on.** Start a new chat in the Copilot app. In a chat you already had open, type **"reload extensions"** first.
+
+That's it.
+
+## Use it
+
+**Open the panel.** In any Copilot chat, type:
+
+> Open Streams
+
+The panel opens on the right. As Copilot works, it adds and updates cards for you.
+
+**Start from an existing chat.** If the chat already has lots of work in it, the empty panel shows a **Seed from this conversation** button. Click it, and Copilot suggests cards for the work that's still going. Approve the ones you want, one at a time or with **Approve all**.
+
+**Approve new cards.** When Copilot thinks something new has started, it suggests a card and tells you why. Click **Approve** to keep it or **Decline** to say no.
+
+**Tidy up.** Use the **•••** button on a card to rename, archive or delete it. Archived cards move to the **Archived** tab, and you can bring them back.
+
+**Change the look.** The sliders button at the top right lets you pick System, Light or Dark, and turn the glow on or off.
+
+## Good to know
+
+- **Each chat has its own cards.** The cards in one chat never show up in another.
+- **Cards update when Copilot replies.** Copilot updates them as it works, not every second. Each card shows when it last changed.
+- **Everything stays on your computer.** Cards are saved in the chat's own folder. The panel makes no network requests, and nothing is sent anywhere.
+- **It's an experiment.** Copilot follows written guidance about how to keep cards tidy and honest. Usually it does a good job, but it can still make a mistake. You can always rename, archive or delete a card.
+
+## Update or remove
+
+**Update:** in the `streams` folder, run:
 
 ```sh
-git clone https://github.com/BranonConor/streams.git
-cd streams
-npm run install:user   # copies into ~/.copilot/extensions and ~/.copilot/skills
-# or: npm run install:link   to symlink while developing
+git pull
+./scripts/install.sh
 ```
 
-Then reload extensions in the app (or start a new session). `COPILOT_HOME` is respected if set.
+Then type "reload extensions" in your chats. Your theme and glow settings are kept.
 
-## Use
-
-In a top-level session where you orchestrate work, say something like *"Open Streams and track these workstreams."* The orchestrator opens the panel and curates topics as it delegates, hears back from children, and answers your questions.
-
-To open it directly, or preview with sample data:
-
-```text
-open_canvas({ canvasId: "streams", instanceId: "streams" })
-open_canvas({ canvasId: "streams", instanceId: "streams-sample", input: { sample: true } })
-```
-
-Sample mode is labelled "Sample data. Not live activity." and never touches real state.
-
-## How it behaves
-
-- **Per-conversation state.** Topics are stored in the session's own folder (`<session>/streams/topics.json`) and tagged with its session ID. A file from another session is refused, not shown.
-- **Few, long-lived streams.** The skill and tool descriptions steer the agent to keep one stream per line of work (e.g. Build, Testing) and update it each iteration, reopening completed streams instead of creating new ones. Proposing a stream echoes the other active streams back as a reminder.
-- **Iteration history.** Each update can add a one-line `note`; status changes are recorded too. Cards keep the newest 200 in a collapsed History that scrolls and loads older entries as you go.
-- **No duplicates.** Proposing a stream whose title matches an active stream or pending proposal (ignoring case and punctuation) fails and returns the existing one so the agent updates it instead.
-- **Honest timestamps.** `updatedAt` only moves on a real change. A no-op update writes nothing.
-- **Out-of-order reports.** If an update carries an `observedAt` older than the topic's latest evidence, it is rejected as `stale_report`, so a late message can't roll back newer understanding. Omitting `observedAt` allows a deliberate correction.
-- **Persist, then render.** A mutation only succeeds after it is on disk; the panel renders that saved state, pushed over Server-Sent Events.
-- **Clear errors.** Failures return a code (`invalid_input`, `invalid_status`, `unknown_topic`, `duplicate_topic`, `stale_report`, `session_mismatch`, `corrupt_state`, `not_proposed`) and say the display was not updated.
-
-## Verified platform behavior
-
-Checked against the Copilot app's bundled SDK docs and in a live app session:
-
-- Canvases and tools are declared in `extension.json` and registered with `joinSession` from `@microsoft/copilot-sdk/extension`. The canvas icon must be a PNG.
-- The panel is a loopback HTTP page with no privileged bridge to the app; it talks only to its own server. Because any local web page can reach a loopback port, the panel's write endpoints only accept JSON requests from the panel's own origin carrying a secret token issued to that page. Sample panels are read-only.
-- After `extensions_reload` with a changed `extension.json`, the first call to a tool whose description changed can fail with "did not register its advertised contribution … with matching metadata". The app appears to compare against its cached copy of the old manifest. Nothing is saved by the failed call, and retrying (or starting a new session) works.
-- Tool calls receive the calling session's ID, which is how state stays isolated per conversation.
-- **Updates happen only when the orchestrator processes new information and calls a tool.** Child reports reach the panel when the root receives them, not continuously. Each card shows its last update time rather than implying live progress.
-- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams` and `~/.copilot/skills/streams-seed`) alongside the extension, since extensions that start on demand can't contribute skills.
-
-Verified live: a root session with three concurrent child reviews, whose out-of-order reports updated their cards in place.
-
-## Develop
+**Remove:**
 
 ```sh
-npm test   # deterministic store tests with fixture data
+./scripts/uninstall.sh
 ```
 
-```
-extension/            the Copilot extension (installed to ~/.copilot/extensions/streams)
-  extension.json      canvas and tool declarations
-  extension.mjs       host wiring
-  src/store.mjs       portable domain store
-  src/host.mjs        Copilot storage adapter
-  src/server.mjs      loopback panel server
-  ui/                 panel HTML, CSS, JS, WebGL currents and brand assets
-  fixtures/           sample topics (never shown as live)
-skills/streams/       companion skill for the orchestrator
-skills/streams-seed/  one-time seeding from conversation history
-brand/                logos, brand board, guidelines, tokens
-docs/                 product proposal and original build prompt
-test/                 store and panel-server tests
-```
+## Trouble?
 
-## Not in V1
+- **I don't see Streams.** Start a new chat, or type "reload extensions" in the one you're in, then ask Copilot to "Open Streams".
+- **A button says "This session is running an older Streams".** Type "reload extensions" in that chat and try again.
+- **Copilot made too many cards.** Archive or delete the extras, and tell Copilot which cards to keep using. It's meant to keep just a few long-lived cards and update them.
 
-No billing, login, database, custom orchestration, per-topic chats, knowledge graph, analytics, direct agent event hooks or cross-host adapters. See `docs/PROPOSAL.md` for future ideas.
+Found a bug or have an idea? [Open an issue](https://github.com/BranonConor/streams/issues).
+
+## For developers
+
+Curious how it works, or want to change it? See [How Streams works](docs/HOW-IT-WORKS.md). To run the tests, use Node 22 or later and run `npm test`.
 
 ## License
 
-Code is MIT licensed. The Streams name, logos and brand assets belong to HappyMachines and are not covered by the code license. The panel bundles Manrope, the brand's interface and wordmark typeface, under the SIL Open Font License (`extension/ui/fonts/OFL.txt`).
+The code is MIT licensed. The Streams name, logo and brand assets belong to HappyMachines and aren't covered by the code license. The panel bundles the Manrope typeface under the SIL Open Font License (`extension/ui/fonts/OFL.txt`). The header photo is AI-generated for this project, following the brand photography brief.
+
+*Streams by HappyMachines.*
