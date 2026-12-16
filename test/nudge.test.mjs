@@ -3,7 +3,9 @@ import test from "node:test";
 
 import { createNudge, isWork } from "../extension/src/nudge.mjs";
 
-const withStreams = (yes = true) => createNudge({ hasStreams: async () => yes });
+// `changed` is what the saved cards say: null (no streams), true or false.
+const withStreams = (yes = true, changed = false) =>
+    createNudge({ streamsChangedSince: async () => (yes ? changed : null) });
 
 test("nudges once when a round changed files without updating a stream", async () => {
     const nudge = withStreams();
@@ -42,6 +44,19 @@ test("a new user message starts a fresh round", async () => {
     nudge.startRound("s");
     nudge.toolUsed("s", "bash", { command: "git commit -qm fix && git push" });
     assert.equal((await nudge.beforeStop("s", {}))?.decision, "block");
+});
+
+test("trusts the saved cards over what this process saw", async () => {
+    // A card updated while the extension was reloading still counts.
+    const savedUpdate = withStreams(true, true);
+    savedUpdate.startRound("s");
+    savedUpdate.toolUsed("s", "edit", {});
+    assert.equal(await savedUpdate.beforeStop("s", {}), undefined);
+
+    // A process that missed the round's start never interrupts it.
+    const missedStart = withStreams();
+    missedStart.toolUsed("s", "edit", {});
+    assert.equal(await missedStart.beforeStop("s", {}), undefined);
 });
 
 test("only commits and pushes count as work in shell commands", () => {

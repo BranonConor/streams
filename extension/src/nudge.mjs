@@ -24,16 +24,20 @@ export function isWork(toolName, toolArgs) {
 }
 
 /**
- * Tracks rounds per session. `hasStreams(sessionId)` is asked only at the end
- * of a round that did work, so chats without streams cost nothing.
+ * Tracks rounds per session. `streamsChangedSince(sessionId, time)` is asked
+ * only at the end of a round that did work. It returns null when the chat has
+ * no streams, or whether any stream changed since `time`, so a stream update
+ * counts even if this process never saw the tool call (for example after an
+ * extension reload partway through a round).
  */
-export function createNudge({ hasStreams }) {
-    const rounds = new Map(); // sessionId → { worked, updated, nudged }
+export function createNudge({ streamsChangedSince, now = () => Date.now() }) {
+    const rounds = new Map(); // sessionId → { startedAt, worked, updated, nudged }
 
     const round = (sessionId) => {
         let state = rounds.get(sessionId);
         if (!state) {
-            state = { worked: false, updated: false, nudged: false };
+            // This process missed the round's start, so it can't judge it fairly.
+            state = { startedAt: null, worked: false, updated: false, nudged: false };
             rounds.set(sessionId, state);
         }
         return state;
@@ -41,7 +45,7 @@ export function createNudge({ hasStreams }) {
 
     return {
         startRound(sessionId) {
-            rounds.set(sessionId, { worked: false, updated: false, nudged: false });
+            rounds.set(sessionId, { startedAt: now(), worked: false, updated: false, nudged: false });
         },
         toolUsed(sessionId, toolName, toolArgs) {
             const state = round(sessionId);
@@ -53,7 +57,9 @@ export function createNudge({ hasStreams }) {
             const state = round(sessionId);
             // Remind at most once per round so the agent can never get stuck.
             if (stopHookActive || state.nudged || !state.worked || state.updated) return undefined;
-            if (!(await hasStreams(sessionId))) return undefined;
+            if (state.startedAt === null) return undefined;
+            const changed = await streamsChangedSince(sessionId, state.startedAt);
+            if (changed === null || changed) return undefined;
             state.nudged = true;
             return { decision: "block", reason: NUDGE_MESSAGE };
         },

@@ -137,7 +137,11 @@ function sessionSource(ctxSession, sessionId) {
 const [declaration] = manifest.canvases;
 
 const nudge = createNudge({
-    hasStreams: async (sessionId) => (await storeFor(session, sessionId).list()).length > 0,
+    streamsChangedSince: async (sessionId, since) => {
+        const topics = await storeFor(session, sessionId).list();
+        if (topics.length === 0) return null;
+        return topics.some((topic) => Date.parse(topic.updatedAt) >= since);
+    },
 });
 const hookSession = (input) => input?.sessionId ?? session?.sessionId;
 
