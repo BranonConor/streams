@@ -74,12 +74,32 @@ function buildCard(topic) {
     }
 
     article.append(head, summary, meta);
+
+    // Newest first: the card shows where the stream is now; history is secondary.
+    if (topic.log?.length) {
+        const history = el("details", "topic__history");
+        const label = el("summary", "", `History (${topic.log.length})`);
+        const entries = el("ol", "topic__log");
+        entries.setAttribute("role", "list");
+        for (const entry of [...topic.log].reverse()) {
+            const row = el("li");
+            const when = el("time", "topic__log-time", absolute.format(new Date(entry.at)));
+            when.dateTime = entry.at;
+            const state = el("span", `topic__log-status`, STATUS_LABELS[entry.status] ?? entry.status);
+            row.append(when, " · ", state);
+            if (entry.note) row.append(" · ", el("span", "topic__log-note", entry.note));
+            entries.append(row);
+        }
+        history.append(label, entries);
+        article.append(history);
+    }
+
     item.append(article);
     return item;
 }
 
 const signatureOf = (topic) =>
-    JSON.stringify([topic.title, topic.summary, topic.status, topic.sessionIds, topic.updatedAt, topic.archived]);
+    JSON.stringify([topic.title, topic.summary, topic.status, topic.sessionIds, topic.updatedAt, topic.archived, topic.log]);
 
 // Append new topics at the end and swap changed cards in place. Existing
 // cards never move, so a late update can't shuffle what the user is reading.
@@ -91,6 +111,11 @@ function renderList(list, topics, animate, statusChanges) {
         const known = cards.get(topic.id);
         if (known && known.signature === signature && known.element.parentElement === list) continue;
         const card = buildCard(topic);
+        // Keep an expanded history expanded when the card is rebuilt.
+        if (known?.element.querySelector(".topic__history")?.open) {
+            const history = card.querySelector(".topic__history");
+            if (history) history.open = true;
+        }
         if (animate && known) card.classList.add("topic--changed");
         if (animate && known && known.status !== topic.status) {
             statusChanges.push(`${topic.title}: ${STATUS_LABELS[topic.status] ?? topic.status}`);

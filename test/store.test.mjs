@@ -215,3 +215,36 @@ test("a malformed topic record is reported as corrupt state", async () => {
     const store = createTopicStore({ filePath, sessionId: "root-session" });
     await rejects(store.list(), "corrupt_state");
 });
+
+test("iterations append history entries to the same stream, newest kept", async () => {
+    const { store, now } = await freshStore();
+    const { topic } = await store.create({ title: "Build", summary: "Started.", status: "in_progress", note: "Kicked off" });
+    now.tick();
+    await store.update({ id: topic.id, status: "completed", summary: "Shipped.", note: "Pushed v1" });
+    now.tick();
+    // Reopening a completed stream records the status change even without a note.
+    await store.update({ id: topic.id, status: "in_progress", summary: "Fixing review findings." });
+    now.tick();
+    const { topic: latest } = await store.update({ id: topic.id, note: "3 of 5 fixed" });
+
+    assert.deepEqual(
+        latest.log.map((entry) => [entry.status, entry.note]),
+        [["in_progress", "Kicked off"], ["completed", "Pushed v1"], ["in_progress", undefined], ["in_progress", "3 of 5 fixed"]],
+    );
+    assert.equal((await store.list()).length, 1);
+});
+
+test("a repeated note is a no-op and history is capped", async () => {
+    const { store, now } = await freshStore();
+    const { topic } = await store.create({ title: "Testing", summary: "Running." });
+    await store.update({ id: topic.id, note: "Retest" });
+    now.tick();
+    const repeat = await store.update({ id: topic.id, note: "Retest" });
+    assert.equal(repeat.changed, false);
+
+    for (let i = 0; i < 30; i += 1) await store.update({ id: topic.id, note: `Run ${i}` });
+    const [saved] = await store.list();
+    assert.equal(saved.log.length, 20);
+    assert.equal(saved.log.at(-1).note, "Run 29");
+    await rejects(store.update({ id: topic.id, note: " " }), "invalid_input");
+});

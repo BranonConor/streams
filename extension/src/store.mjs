@@ -16,6 +16,8 @@ export const LIMITS = {
     sessionIds: 20,
     sessionId: 200,
     topics: 200,
+    note: 200,
+    log: 20,
 };
 
 /** Error with a stable machine-readable code the orchestrator can act on. */
@@ -88,6 +90,13 @@ function emptyState(sessionId) {
 const isText = (value) => typeof value === "string" && value.length > 0;
 const isTime = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
 
+const isValidEntry = (entry) =>
+    entry !== null &&
+    typeof entry === "object" &&
+    isTime(entry.at) &&
+    STATUSES.includes(entry.status) &&
+    (entry.note === undefined || isText(entry.note));
+
 // A hand-edited or truncated record would otherwise surface later as a confusing
 // TypeError deep inside list() or update().
 function isValidTopic(topic) {
@@ -103,7 +112,8 @@ function isValidTopic(topic) {
         isTime(topic.createdAt) &&
         isTime(topic.updatedAt) &&
         (topic.observedAt === undefined || isTime(topic.observedAt)) &&
-        (topic.archived === undefined || typeof topic.archived === "boolean")
+        (topic.archived === undefined || typeof topic.archived === "boolean") &&
+        (topic.log === undefined || (Array.isArray(topic.log) && topic.log.every(isValidEntry)))
     );
 }
 
@@ -241,6 +251,7 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                 const sessionIds = cleanSessionIds(input.sessionIds ?? []);
                 const observedAt =
                     input.observedAt === undefined ? undefined : cleanTimestamp(input.observedAt, "observedAt");
+                const note = input.note === undefined ? undefined : cleanText(input.note, "note", LIMITS.note);
 
                 const key = normalizeTitle(title);
                 const existing = current.topics.find(
@@ -268,6 +279,7 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                     updatedAt: at,
                 };
                 if (observedAt) topic.observedAt = observedAt;
+                if (note) topic.log = [{ at, status, note }];
 
                 await persist({ ...current, topics: [...current.topics, topic] });
                 return { changed: true, topic: structuredClone(topic) };
@@ -285,8 +297,9 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                 }
                 if (input.status !== undefined) patch.status = cleanStatus(input.status);
                 if (input.sessionIds !== undefined) patch.sessionIds = cleanSessionIds(input.sessionIds);
-                if (Object.keys(patch).length === 0) {
-                    fail("invalid_input", "Provide at least one of title, summary, status or sessionIds.");
+                const note = input.note === undefined ? undefined : cleanText(input.note, "note", LIMITS.note);
+                if (Object.keys(patch).length === 0 && !note) {
+                    fail("invalid_input", "Provide at least one of title, summary, status, sessionIds or note.");
                 }
 
                 // Arrival order is not event order. A report about an earlier
@@ -316,9 +329,14 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                     }
                 }
 
-                const changed = Object.entries(patch).some(([field, value]) =>
+                const fieldsChanged = Object.entries(patch).some(([field, value]) =>
                     Array.isArray(value) ? !sameList(value, topic[field]) : value !== topic[field],
                 );
+                const lastEntry = topic.log?.[topic.log.length - 1];
+                const status = patch.status ?? topic.status;
+                // A repeated note with the same status is a retry, not a new iteration.
+                const newNote = note !== undefined && !(lastEntry?.note === note && lastEntry.status === status);
+                const changed = fieldsChanged || newNote;
                 if (!changed) {
                     // Keep newer evidence even when nothing visible changed, so a
                     // later report from in between can't roll the topic back.
@@ -334,8 +352,16 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                     return { changed: false, topic: structuredClone(next) };
                 }
 
-                const next = { ...topic, ...patch, updatedAt: timestamp() };
+                const at = timestamp();
+                const next = { ...topic, ...patch, updatedAt: at };
                 if (observedAt) next.observedAt = observedAt;
+                // The log is the iteration history of one stream: an entry per note
+                // or status change, oldest first, capped so cards stay light.
+                if (newNote || status !== topic.status) {
+                    const entry = { at, status };
+                    if (note !== undefined) entry.note = note;
+                    next.log = [...(topic.log ?? []), entry].slice(-LIMITS.log);
+                }
                 await persist({
                     ...current,
                     topics: current.topics.map((item) => (item.id === topic.id ? next : item)),

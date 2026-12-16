@@ -50,6 +50,8 @@ Sample mode is labelled "Sample data. Not live activity." and never touches real
 ## How it behaves
 
 - **Per-conversation state.** Topics are stored in the session's own folder (`<session>/streams/topics.json`) and tagged with its session ID. A file from another session is refused, not shown.
+- **Few, long-lived streams.** The skill and tool descriptions steer the agent to keep one stream per line of work (e.g. Build, Testing) and update it each iteration, reopening completed streams instead of creating new ones. Creating a topic echoes the other active streams back as a reminder.
+- **Iteration history.** Each update can add a one-line `note`; status changes are recorded too. Cards show the newest 20 in a collapsed History.
 - **No duplicates.** Creating a topic whose title matches an active one (ignoring case and punctuation) fails and returns the existing topic so the agent updates it instead.
 - **Honest timestamps.** `updatedAt` only moves on a real change. A no-op update writes nothing.
 - **Out-of-order reports.** If an update carries an `observedAt` older than the topic's latest evidence, it is rejected as `stale_report`, so a late message can't roll back newer understanding. Omitting `observedAt` allows a deliberate correction.

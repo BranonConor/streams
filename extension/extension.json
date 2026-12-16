@@ -22,49 +22,112 @@
   "tools": [
     {
       "name": "streams_list_topics",
-      "description": "List the Streams topics for this conversation in stable creation order. Call before creating topics so an existing subject is updated rather than duplicated.",
+      "description": "List this conversation's streams in stable order. Call before every create: most new work belongs to a stream that already exists, including completed ones.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "includeArchived": { "type": "boolean", "description": "Also return archived topics." }
+          "includeArchived": {
+            "type": "boolean",
+            "description": "Also return archived topics."
+          }
         }
       }
     },
     {
       "name": "streams_create_topic",
-      "description": "Create a Streams topic for a distinct, durable subject the user benefits from tracking (a workstream or an ongoing discussion). Not for every message or minor update. The store assigns the id and timestamps.",
+      "description": "Create a new stream. Rarely needed: a conversation usually has only 2-4 long-lived streams (for example \"Build\" and \"Testing\"). Follow-ups, iterations, reviews, fixes, reverts, retests and publishing continue an existing stream via streams_update_topic, even if that stream is completed. Create only for a genuinely separate line of work running in parallel. The store assigns the id and timestamps.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "summary"],
+        "required": [
+          "title",
+          "summary"
+        ],
         "properties": {
-          "title": { "type": "string", "description": "Short, stable subject name, e.g. \"Authentication\". Max 80 characters." },
-          "summary": { "type": "string", "description": "One or two sentences on the current situation, not a log. Max 600 characters." },
+          "title": {
+            "type": "string",
+            "description": "Broad, stable name for the line of work, e.g. \"Build\" or \"Testing\". Not a single iteration such as \"Fix review findings\". Max 80 characters."
+          },
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences on the current situation, not a log. Max 600 characters."
+          },
           "status": {
             "type": "string",
-            "enum": ["pending", "in_progress", "needs_input", "blocked", "completed"],
+            "enum": [
+              "pending",
+              "in_progress",
+              "needs_input",
+              "blocked",
+              "completed"
+            ],
             "description": "Semantic status based on evidence. Defaults to pending."
           },
-          "sessionIds": { "type": "array", "items": { "type": "string" }, "description": "Child session IDs that inform this topic, only when actually known." },
-          "observedAt": { "type": "string", "description": "ISO 8601 time the underlying evidence was observed, when known." }
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Child session IDs that inform this topic, only when actually known."
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "ISO 8601 time the underlying evidence was observed, when known."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional first history entry. Max 200 characters."
+          }
         }
       }
     },
     {
       "name": "streams_update_topic",
-      "description": "Patch an existing Streams topic in place by id after a meaningful report, decision, question, failure or verified completion. Unchanged values are a no-op. Rejects reports older than the topic's latest evidence when observedAt is given.",
+      "description": "The default way to record progress. Patch an existing stream in place for each iteration: new requests, child reports, reviews, fixes, reverts, decisions, failures and completions. Reopen a completed stream (status in_progress) when work on it resumes instead of creating a new one. Rewrite summary to describe the current iteration and add a one-line note for the history. Unchanged values are a no-op. Rejects reports older than the topic's latest evidence when observedAt is given.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "properties": {
-          "id": { "type": "string", "description": "Topic id from streams_list_topics or streams_create_topic." },
-          "title": { "type": "string" },
-          "summary": { "type": "string", "description": "Replacement summary of the current situation. For needs_input, state the question; for blocked, state what blocks it." },
-          "status": { "type": "string", "enum": ["pending", "in_progress", "needs_input", "blocked", "completed"] },
-          "sessionIds": { "type": "array", "items": { "type": "string" }, "description": "Replaces the linked child session IDs." },
-          "observedAt": { "type": "string", "description": "ISO 8601 time the reported evidence was observed. Omit for a deliberate correction." }
+          "id": {
+            "type": "string",
+            "description": "Topic id from streams_list_topics or streams_create_topic."
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Replacement summary of where this stream stands now, focused on the latest iteration. For needs_input, state the question; for blocked, state what blocks it."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "needs_input",
+              "blocked",
+              "completed"
+            ]
+          },
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replaces the linked child session IDs."
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "ISO 8601 time the reported evidence was observed. Omit for a deliberate correction."
+          },
+          "note": {
+            "type": "string",
+            "description": "One line for the stream's history, e.g. \"Review found 5 store issues\" or \"Fixes pushed (ac32d92), 15/15 tests\". Max 200 characters. Kept newest 20."
+          }
         }
       }
     },
@@ -74,9 +137,13 @@
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "properties": {
-          "id": { "type": "string" }
+          "id": {
+            "type": "string"
+          }
         }
       }
     }

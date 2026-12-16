@@ -245,3 +245,24 @@ main { flex: 1; }
   font-family: var(--streams-font-display);
   font-size: 13px;
 }
+
+.topic__history { margin-top: 8px; }
+.topic__history > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--s-muted);
+  font-size: 12px;
+  border-radius: 4px;
+}
+.topic__log {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--s-border);
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--s-muted);
+}
+.topic__log-status { font-weight: 600; }
+.topic__log-note { color: var(--s-text); overflow-wrap: anywhere; }

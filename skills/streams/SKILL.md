@@ -17,27 +17,39 @@ Streams is a derived, read-only view of the subjects this conversation is tracki
 - Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` when the user asks for Streams or when you start orchestrating parallel work. Reuse the same `instanceId`.
 - Call `streams_list_topics` before creating anything, and again whenever you are unsure what already exists.
 
-## When to create a topic
+## Streams are long-lived lines of work
 
-Create a topic with `streams_create_topic` only for a distinct, durable subject the user benefits from tracking: a delegated workstream, or an ongoing discussion that will span several turns.
+A stream is a broad line of work that lasts the whole conversation, not a single task or iteration. Most conversations need only **two to four** streams, for example "Build" and "Testing" for a feature, plus a stream for a separate discussion if one comes up. Default to updating an existing stream. Treat creating a new one as the exception.
 
-- Do not create topics for single questions, tool calls, or minor updates.
-- If the subject already exists, update it. A `duplicate_topic` error returns the existing topic; use its `id`.
-- Keep titles short and stable ("Authentication", not "Fixing the auth middleware bug in PR 42").
+**Group iterations into one stream.** Each of these continues the stream it belongs to. None of them is a new stream:
+
+- a follow-up request, refinement or change of direction,
+- a review of the work, and fixing what it found,
+- a revert, redo, retry or rerun,
+- publishing, pushing, installing or releasing the work,
+- a child session doing the next step of that work.
+
+For example, "build the feature", "review it", "fix the findings", "revert the other branch" and "push the fixes" are five iterations of one **Build** stream. "Run it for real" and later "retest after the fixes" are two iterations of one **Testing** stream.
+
+**Reopen instead of recreating.** When work resumes on a completed stream, set it back to `in_progress` and update its summary. Don't create "Build (round 2)".
+
+**Before creating, ask: is this a separate line of work the user will want to follow in parallel, for most of the conversation?** Create a stream only if the answer is clearly yes. When unsure, update the closest existing stream. If several child sessions work on parts of the same line of work, they share one stream; list all their `sessionIds`.
+
+- Always call `streams_list_topics` first. A `duplicate_topic` error returns the existing stream; use its `id`.
+- Titles name the line of work and stay stable: "Build", "Testing", "Pricing discussion". Never name an iteration: not "Fix review findings" or "Revert main".
+- If you notice you've split one line of work across several streams, consolidate: update the stream you keep so it covers the others, then archive the rest.
 - Link `sessionIds` only when you actually have the child session IDs.
 
-## When to update a topic
+## Updating a stream as work iterates
 
-Call `streams_update_topic` with the topic `id` after anything that changes the user's understanding of that subject:
+Call `streams_update_topic` on the relevant stream after anything that changes the user's understanding of it: a new request, a child report, a review result, a decision or answer, a failure or blocker, or a verified completion.
 
-- a child session report,
-- a user decision or answer,
-- a question that changes the plan,
-- a failure, blocker or verified completion.
+- **summary**: rewrite it to say where the stream stands *now*, focused on the current iteration, in one or two sentences. Include open decisions, blockers and caveats when material. It is not a log.
+- **status**: move the chip with the work, in either direction. Starting a new iteration on a completed stream sets it to `in_progress`.
+- **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 20 notes in a collapsed history.
+- Patch only the streams that changed. If nothing meaningful changed, don't call the tool.
 
-Patch only the topics that changed. Replace the summary with the current situation in one or two sentences, not a log. Include unresolved decisions, blockers and caveats when material. If nothing meaningful changed, don't call the tool.
-
-When the user asks about a subject mid-work, answer normally in chat, then update that topic only if the answer changed its state. Don't create a new card for the question.
+When the user asks about a stream mid-work, answer normally in chat, then update that stream only if the answer changed its state. Don't create a new card for the question.
 
 ## Status means the work, not the session
 
@@ -59,7 +71,7 @@ Arrival order is not event order. When a report says when its evidence was obser
 
 ## Archiving
 
-Use `streams_archive_topic` when the user no longer needs to see a topic, or asks to clear it. Completed topics stay visible until then.
+Use `streams_archive_topic` when the user no longer needs to see a stream, asks to clear it, or when consolidating duplicates. Completed streams stay visible until then, because new iterations often reopen them.
 
 ## Honesty
 

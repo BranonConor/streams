@@ -56,7 +56,21 @@ const toolHandlers = {
     streams_list_topics: tool(async (store, { includeArchived }) => ({
         topics: await store.list({ includeArchived: includeArchived === true }),
     })),
-    streams_create_topic: tool((store, args) => store.create(args)),
+    // Echo the other active streams so the agent notices when it should
+    // have continued one of them instead.
+    streams_create_topic: tool(async (store, args) => {
+        const result = await store.create(args);
+        const others = (await store.list())
+            .filter((topic) => topic.id !== result.topic.id)
+            .map(({ id, title, status }) => ({ id, title, status }));
+        if (others.length === 0) return result;
+        return {
+            ...result,
+            otherStreams: others,
+            reminder:
+                "If this work continues one of these streams, archive the new topic and update that stream instead.",
+        };
+    }),
     streams_update_topic: tool((store, args) => store.update(args)),
     streams_archive_topic: tool((store, args) => store.archive(args)),
 };
