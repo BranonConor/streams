@@ -14,11 +14,22 @@ When one orchestrator talks to you and delegates to several child sessions, the 
 
 ## What's in V1
 
-- **A canvas** for the GitHub Copilot app: a single-column list of stream cards with title, status chip (icon plus text), a short summary, last update, linked session IDs and a collapsed history. Cards update in place and never reorder. Works at narrow panel widths.
+- **A canvas** for the GitHub Copilot app: a single-column list of stream cards with title, status chip (icon plus text), a short summary, last update, linked session IDs and a collapsed history. A small status dot sits beside each title. Cards update in place and never reorder. Active and Archived tabs keep a long archive from burying current work. Works at narrow panel widths.
 - **You approve new streams.** The agent can only *propose* a stream, with a reason. Proposals appear under "Awaiting your approval" with Approve and Decline buttons. Approved ones become normal streams; declined ones are archived and marked so the agent sees your answer.
 - **Card menu**: rename, archive, restore and delete (with a confirmation), usable from the keyboard. These are panel-only; the agent has no tool to delete streams or approve its own proposals.
 - **Display settings**: System, Light or Dark theme, and a switch for the flowing currents. Saved per user in `~/.copilot/extensions/streams/artifacts/preferences.json` and kept across reinstalls.
-- **Flowing currents**: a quiet WebGL glow, echoing the three lines of the Streams mark, drifts around one corner of each In progress or Needs input card. The corner, direction and rhythm come from the stream's id, so each card keeps its own look. It runs at 30 fps only while something is moving, stops when the panel is hidden, and shows a still frame when the system asks for reduced motion.
+- **Flowing currents**: a quiet WebGL glow, echoing the three lines of the Streams mark, drifts around two opposite corners of a live card. The corners, direction and rhythm come from the stream's id, so each card keeps its own look. It runs at 30 fps only while something is moving, stops when the panel is hidden, and shows a still frame when the system asks for reduced motion.
+- **What moves, and why.** Motion means "something is happening here", so only live states move:
+
+  | State | Dot | Current |
+  |---|---|---|
+  | In progress | Teal, slow breathing glow | Teal |
+  | Needs input | Amber, faster breathing glow | Amber, so it's clear the card wants you |
+  | Blocked | Terracotta, still | None. The work isn't moving, and the chip already says so |
+  | Pending | Hollow ring | None. Nothing has started |
+  | Completed | Sage, still | None. Settled work should go quiet |
+  | Proposed | Hollow accent ring | None, until you approve it |
+  | Archived | Muted, still | None |
 - **Four agent tools**: `streams_list_topics`, `streams_propose_topic`, `streams_update_topic`, `streams_archive_topic`.
 - **A companion skill** (`skills/streams/SKILL.md`) that tells the orchestrator when to create, update and archive topics, and what each status means.
 - **A host-independent store** (`extension/src/store.mjs`) with validation, atomic writes, serialized mutations and session isolation. It has no Copilot dependency.

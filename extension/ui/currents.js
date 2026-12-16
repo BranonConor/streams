@@ -1,5 +1,6 @@
-// Flowing currents: a quiet WebGL glow that drifts around one corner of each
-// active stream card, echoing the three converging lines of the Streams mark.
+// Flowing currents: a quiet WebGL glow that drifts around two opposite corners
+// of each live stream card, echoing the three converging lines of the
+// Streams mark. Teal while work is in progress; amber while it waits on you.
 //
 // One shared canvas sits over the panel without catching clicks. Each card
 // gets its own corner, direction and rhythm, derived from its id, so a card
@@ -43,7 +44,8 @@ void main() {
     // Fold so the chosen corner is at the origin with the card toward +x, +y.
     vec2 q = mix(px, u_size - px, u_corner);
     float along = (q.x - q.y) * u_dir;   // distance travelled around the corner
-    float reach = min(170.0, min(u_size.x, u_size.y) * 1.15);
+    // Two corners share the card, so each reaches a little less far.
+    float reach = min(150.0, min(u_size.x, u_size.y) * 0.95);
     float fade = 1.0 - smoothstep(reach * 0.3, reach, length(q));
 
     float t = u_time * u_motion;
@@ -76,11 +78,22 @@ const MARGIN = 14;
 const RADIUS = 10;
 const FRAME_MS = 1000 / 30;
 
-// Light: Current deepening toward a clear teal. Dark: Sage brightening to Foam.
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+// Only states where something is moving carry a current. In progress uses
+// the brand's Current and Foam; needs input borrows the amber status hue so
+// the cards that want you stand out without shouting.
 const PALETTES = {
-    light: { base: [0.263, 0.482, 0.494], glow: [0.29, 0.6, 0.6], alpha: 0.62 },
-    dark: { base: [0.647, 0.769, 0.714], glow: [0.86, 0.93, 0.9], alpha: 0.78 },
+    in_progress: {
+        light: { base: rgb("#437b7e"), glow: rgb("#4a9999"), alpha: 0.62 },
+        dark: { base: rgb("#a5c4b6"), glow: rgb("#dbede6"), alpha: 0.78 },
+    },
+    needs_input: {
+        light: { base: rgb("#a87a2a"), glow: rgb("#d49a35"), alpha: 0.6 },
+        dark: { base: rgb("#d9b46a"), glow: rgb("#f7dfa8"), alpha: 0.72 },
+    },
 };
+export const CURRENT_STATES = Object.keys(PALETTES);
 
 /** A stable number in [0, 1) for a string, so each card keeps its own look. */
 function hash(text, salt = 0) {
@@ -164,15 +177,12 @@ export function startCurrents(canvas, options) {
         const targets = enabled ? [...options.targets()] : [];
         if (targets.length === 0) return false;
 
-        const palette = options.isDark() ? PALETTES.dark : PALETTES.light;
+        const tone = options.isDark() ? "dark" : "light";
         const motion = reducedMotion.matches ? 0 : 1;
         gl.uniform1f(uniform.u_margin, MARGIN);
         gl.uniform1f(uniform.u_radius, RADIUS);
         gl.uniform1f(uniform.u_time, (now - started) / 1000);
         gl.uniform1f(uniform.u_motion, motion);
-        gl.uniform1f(uniform.u_alpha, palette.alpha);
-        gl.uniform3fv(uniform.u_base, palette.base);
-        gl.uniform3fv(uniform.u_glow, palette.glow);
 
         for (const card of targets) {
             const rect = card.getBoundingClientRect();
@@ -187,10 +197,19 @@ export function startCurrents(canvas, options) {
             gl.scissor(x, y, w, h);
             gl.uniform2f(uniform.u_view, rect.width + MARGIN * 2, rect.height + MARGIN * 2);
             gl.uniform2f(uniform.u_size, rect.width, rect.height);
-            gl.uniform1f(uniform.u_seed, hash(id, 2));
-            gl.uniform2f(uniform.u_corner, corner & 1, corner >> 1);
+            const palette = (PALETTES[card.dataset.status] ?? PALETTES.in_progress)[tone];
+            gl.uniform1f(uniform.u_alpha, palette.alpha);
+            gl.uniform3fv(uniform.u_base, palette.base);
+            gl.uniform3fv(uniform.u_glow, palette.glow);
             gl.uniform1f(uniform.u_dir, hash(id, 3) < 0.5 ? -1 : 1);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            // The card's own corner and its diagonal opposite, so the current
+            // seems to wrap the card. Flipping both axes is a half turn, so the
+            // flow keeps circling the same way; the second runs off-beat.
+            for (const [c, offset] of [[corner, 0], [3 - corner, 0.5]]) {
+                gl.uniform1f(uniform.u_seed, (hash(id, 2) + offset) % 1);
+                gl.uniform2f(uniform.u_corner, c & 1, c >> 1);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
         }
         return motion === 1;
     }

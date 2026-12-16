@@ -44,19 +44,28 @@
     <p class="visually-hidden" id="announcer" aria-live="polite"></p>
 
     <main tabindex="-1">
-      <section class="proposals" id="proposals" aria-labelledby="proposals-label" hidden>
-        <p class="section-label" id="proposals-label">Awaiting your approval</p>
-        <ol class="topics" id="proposal-topics" role="list"></ol>
-      </section>
+      <div class="tabs" role="tablist" aria-label="Which streams to show">
+        <button class="tab" type="button" role="tab" id="tab-active" aria-controls="panel-active" aria-selected="true">
+          Active <span class="tab__count" id="active-count"></span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-archived" aria-controls="panel-archived" aria-selected="false" tabindex="-1">
+          Archived <span class="tab__count" id="archived-count"></span>
+        </button>
+      </div>
 
-      <ol class="topics" id="topics" role="list" aria-label="Streams"></ol>
+      <div class="tabpanel" role="tabpanel" id="panel-active" aria-labelledby="tab-active">
+        <section class="proposals" id="proposals" aria-labelledby="proposals-label" hidden>
+          <p class="section-label" id="proposals-label">Awaiting your approval</p>
+          <ol class="topics" id="proposal-topics" role="list"></ol>
+        </section>
+        <ol class="topics" id="topics" role="list" aria-label="Active streams"></ol>
+        <p class="empty" id="empty" hidden>Streams will appear as this conversation develops.</p>
+      </div>
 
-      <p class="empty" id="empty" hidden>Streams will appear as this conversation develops.</p>
-
-      <details class="archived" id="archived" hidden>
-        <summary id="archived-label">Archived</summary>
+      <div class="tabpanel" role="tabpanel" id="panel-archived" aria-labelledby="tab-archived" hidden>
         <ol class="topics topics--archived" id="archived-topics" role="list" aria-label="Archived streams"></ol>
-      </details>
+        <p class="empty empty--quiet" id="archived-empty">Nothing archived yet.</p>
+      </div>
     </main>
 
     <footer class="footnote">

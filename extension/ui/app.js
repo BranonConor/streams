@@ -2,7 +2,7 @@
 // cards in place so nothing jumps while the person is reading. The person's
 // own actions (approve, rename, archive, delete) go to this panel's server.
 
-import { startCurrents } from "/currents.js";
+import { CURRENT_STATES, startCurrents } from "/currents.js";
 
 const STATUS_LABELS = {
     pending: "Pending",
@@ -67,6 +67,14 @@ function icon(name) {
         `<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" ` +
         `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
     return span;
+}
+
+// The dot says at a glance whether a stream is alive: it glows while work is
+// moving or waiting on you, and settles to a still color otherwise.
+function dotState(topic) {
+    if (topic.archived) return "archived";
+    if (topic.proposed) return "proposed";
+    return topic.status;
 }
 
 function statusChip(topic) {
@@ -219,7 +227,7 @@ function startRename(topic, card) {
         form.replaceWith(title);
         card.querySelector(".menu-button")?.focus();
         if (save && next && next !== topic.title) {
-            title.textContent = next;
+            title.lastChild.textContent = next;
             act("rename", { id: topic.id, title: next }, `Renamed to ${next}`);
         }
         flushPendingRender();
@@ -250,8 +258,10 @@ function buildCard(topic) {
     article.setAttribute("aria-labelledby", `title-${topic.id}`);
 
     const head = el("div", "topic__head");
-    const title = el("h2", "topic__title", topic.title);
+    const title = el("h2", "topic__title");
     title.id = `title-${topic.id}`;
+    title.append(el("span", `dot dot--${dotState(topic)}`), topic.title);
+    title.firstChild.setAttribute("aria-hidden", "true");
     const end = el("div", "topic__end");
     end.append(statusChip(topic));
     if (!readOnly) {
@@ -429,21 +439,19 @@ function render(payload, { animate = true } = {}) {
     $("proposals").hidden = proposals.length === 0;
     $("empty").hidden = active.length + proposals.length > 0;
     $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "stream" : "streams"}` : "";
-    const archivedSection = $("archived");
-    // Don't strand keyboard focus inside a section that is about to vanish.
-    if (archived.length === 0 && archivedSection.contains(document.activeElement)) document.querySelector("main").focus();
-    archivedSection.hidden = archived.length === 0;
-    $("archived-label").textContent = `Archived (${archived.length})`;
+    $("active-count").textContent = String(active.length + proposals.length);
+    $("archived-count").textContent = String(archived.length);
+    $("archived-empty").hidden = archived.length > 0;
     renderFreshness();
     currents?.refresh();
 
     if (focusAfterRender && !document.querySelector(".topic[data-busy]")) {
         const card = cards.get(focusAfterRender)?.element;
         const button = card?.querySelector(".menu-button");
-        // A card archived into the collapsed section can't hold focus, so its
-        // section toggle does; a deleted card hands focus back to the list.
-        const collapsed = card?.closest("details:not([open])");
-        const target = collapsed ? collapsed.querySelector("summary") : button;
+        // A card that moved to the other tab can't hold focus, so that tab
+        // does; a deleted card hands focus back to the list.
+        const hiddenPanel = card?.closest(".tabpanel[hidden]");
+        const target = hiddenPanel ? $(hiddenPanel.getAttribute("aria-labelledby")) : button;
         if (target) target.focus();
         else if (!card) document.querySelector("main").focus();
         else return;
@@ -460,6 +468,36 @@ function renderFreshness() {
     for (const time of document.querySelectorAll(".topic__time")) {
         time.textContent = `${time.dataset.prefix ?? "Updated"} ${ago(time.dateTime)}`;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Tabs: Active and Archived, so a long archive never buries current work.
+
+const tabs = [$("tab-active"), $("tab-archived")];
+
+function selectTab(tab, { focus = false } = {}) {
+    closeMenu({ focus: false });
+    for (const each of tabs) {
+        const selected = each === tab;
+        each.setAttribute("aria-selected", String(selected));
+        each.tabIndex = selected ? 0 : -1;
+        $(each.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (focus) tab.focus();
+    currents?.refresh();
+}
+
+for (const tab of tabs) {
+    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("keydown", (event) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (event.key === "Home" || event.key === "End") {
+            selectTab(event.key === "Home" ? tabs[0] : tabs.at(-1), { focus: true });
+        } else if (step) {
+            selectTab(tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length], { focus: true });
+        } else return;
+        event.preventDefault();
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -532,7 +570,8 @@ async function start() {
         enabled: preferences.currents,
         isDark: () => root.dataset.theme === "dark",
         // Only streams that are actively moving carry a current.
-        targets: () => document.querySelectorAll('#topics .topic[data-status="in_progress"], #topics .topic[data-status="needs_input"]'),
+        targets: () =>
+            document.querySelectorAll(CURRENT_STATES.map((state) => `#topics .topic[data-status="${state}"]`).join(", ")),
     });
 
     const status = $("connection");
