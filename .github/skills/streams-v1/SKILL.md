@@ -1,10 +1,10 @@
 ---
-name: streams
+name: streams-v1
 description: >-
   Curate the Streams side panel while orchestrating concurrent work. Use in a
   top-level orchestrator session when the user opens Streams, asks to track
   topics or workstreams, or delegates parallel work to child sessions. Teaches
-  when to create, update and archive topics with the streams_* tools so the
+  when to create, update and archive topics with the streams_v1_* tools so the
   panel stays an accurate, calm view of what is happening.
 ---
 
@@ -14,12 +14,12 @@ Streams is a derived, read-only view of the subjects this conversation is tracki
 
 ## Setup
 
-- Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` when the user asks for Streams or when you start orchestrating parallel work. Reuse the same `instanceId`.
-- Call `streams_list_topics` before creating anything, and again whenever you are unsure what already exists.
+- Open the panel with `open_canvas({ canvasId: "streams-v1", instanceId: "streams-v1" })` when the user asks to use this extension. Reuse the same `instanceId`. If the app also offers its own Streams, don't mix the two sets of tools.
+- Call `streams_v1_list_topics` before creating anything, and again whenever you are unsure what already exists.
 
 ## When to create a topic
 
-Create a topic with `streams_create_topic` only for a distinct, durable subject the user benefits from tracking: a delegated workstream, or an ongoing discussion that will span several turns.
+Create a topic with `streams_v1_create_topic` only for a distinct, durable subject the user benefits from tracking: a delegated workstream, or an ongoing discussion that will span several turns.
 
 - Do not create topics for single questions, tool calls, or minor updates.
 - If the subject already exists, update it. A `duplicate_topic` error returns the existing topic; use its `id`.
@@ -28,7 +28,7 @@ Create a topic with `streams_create_topic` only for a distinct, durable subject 
 
 ## When to update a topic
 
-Call `streams_update_topic` with the topic `id` after anything that changes the user's understanding of that subject:
+Call `streams_v1_update_topic` with the topic `id` after anything that changes the user's understanding of that subject:
 
 - a child session report,
 - a user decision or answer,
@@ -59,7 +59,7 @@ Arrival order is not event order. When a report says when its evidence was obser
 
 ## Archiving
 
-Use `streams_archive_topic` when the user no longer needs to see a topic, or asks to clear it. Completed topics stay visible until then.
+Use `streams_v1_archive_topic` when the user no longer needs to see a topic, or asks to clear it. Completed topics stay visible until then.
 
 ## Honesty
 

@@ -1,3 +1,4 @@
 node_modules/
 .DS_Store
 *.tmp
+/.github/extensions/*/.source-write.lock

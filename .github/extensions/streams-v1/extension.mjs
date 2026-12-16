@@ -14,18 +14,13 @@ import { startViewServer } from "./src/server.mjs";
 const panels = new Map(); // instanceId → { sessionId, sample, view }
 let session;
 
-const openPanelsFor = (sessionId) =>
-    [...panels.values()].filter((panel) => panel.sessionId === sessionId && !panel.sample).length;
-
-const success = (sessionId, body) => {
+const success = (body) => {
     const note =
         body.changed === false
             ? "No change; nothing was saved."
             : body.changed === undefined
               ? undefined
-              : openPanelsFor(sessionId) > 0
-            ? "Saved. The open Streams panel now shows this state."
-            : 'Saved. No Streams panel is open; open_canvas with canvasId "streams" to show it.';
+              : "Saved to this conversation's Streams V1 state.";
     return JSON.stringify({ ...body, note });
 };
 
@@ -45,7 +40,7 @@ function tool(run) {
     return async (args, invocation) => {
         try {
             const store = storeFor(session, invocation.sessionId);
-            return success(invocation.sessionId, await run(store, args ?? {}));
+            return success(await run(store, args ?? {}));
         } catch (error) {
             return failure(error);
         }
@@ -53,12 +48,12 @@ function tool(run) {
 }
 
 const toolHandlers = {
-    streams_list_topics: tool(async (store, { includeArchived }) => ({
+    streams_v1_list_topics: tool(async (store, { includeArchived }) => ({
         topics: await store.list({ includeArchived: includeArchived === true }),
     })),
-    streams_create_topic: tool((store, args) => store.create(args)),
-    streams_update_topic: tool((store, args) => store.update(args)),
-    streams_archive_topic: tool((store, args) => store.archive(args)),
+    streams_v1_create_topic: tool((store, args) => store.create(args)),
+    streams_v1_update_topic: tool((store, args) => store.update(args)),
+    streams_v1_archive_topic: tool((store, args) => store.archive(args)),
 };
 
 async function sampleSource() {
@@ -91,7 +86,7 @@ session = await joinSession({
                     const sample = ctx.input?.sample === true;
                     const existing = panels.get(ctx.instanceId);
                     if (existing && existing.sample === sample && existing.sessionId === ctx.sessionId) {
-                        return { title: "Streams", url: existing.view.url };
+                        return { title: declaration.displayName, url: existing.view.url, ...(sample ? { status: "Sample data" } : {}) };
                     }
                     if (existing) {
                         panels.delete(ctx.instanceId);
@@ -100,7 +95,7 @@ session = await joinSession({
                     const source = sample ? await sampleSource() : sessionSource(ctx.session, ctx.sessionId);
                     const view = await startViewServer(source);
                     panels.set(ctx.instanceId, { sessionId: ctx.sessionId, sample, view });
-                    return { title: "Streams", url: view.url, ...(sample ? { status: "Sample data" } : {}) };
+                    return { title: declaration.displayName, url: view.url, ...(sample ? { status: "Sample data" } : {}) };
                 },
                 onClose: async (ctx) => {
                     const panel = panels.get(ctx.instanceId);

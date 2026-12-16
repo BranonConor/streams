@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { createTopicStore } from "../extension/src/store.mjs";
+import { createTopicStore } from "../.github/extensions/streams-v1/src/store.mjs";
 
 const fixtures = JSON.parse(
-    await readFile(new URL("../extension/fixtures/example-topics.json", import.meta.url), "utf8"),
+    await readFile(new URL("../.github/extensions/streams-v1/fixtures/example-topics.json", import.meta.url), "utf8"),
 );
 
 // A controllable clock so timestamp assertions are deterministic.
