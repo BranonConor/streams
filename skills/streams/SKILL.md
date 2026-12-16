@@ -16,6 +16,7 @@ Streams is a derived, read-only view of the subjects this conversation is tracki
 
 - Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` when the user asks for Streams or when you start orchestrating parallel work. Reuse the same `instanceId`.
 - Call `streams_list_topics` before creating anything, and again whenever you are unsure what already exists.
+- If the panel has no streams at all but the conversation already has prior work, seed it once with the `streams-seed` skill.
 
 ## Streams are long-lived lines of work
 
@@ -37,7 +38,7 @@ For example, "build the feature", "review it", "fix the findings", "revert the o
 
 - Mention it briefly in chat: "I've proposed a new **Pricing** stream on the panel." Don't wait for the answer; keep working, and record progress in the closest existing stream meanwhile.
 - Before your next update, call `streams_list_topics` to see what they decided. An approved proposal no longer has `proposed: true` and is a normal stream. A declined one is archived with `declined: true` (visible with `includeArchived`); fold that work into an existing stream and don't propose it again unless they ask.
-- You may update a pending proposal's summary as the work takes shape, but don't propose a second stream while one is still waiting.
+- You may update a pending proposal's summary as the work takes shape, but don't propose a second stream while one is still waiting. The one exception is seeding with `streams-seed`.
 - Ask first: is this a separate line of work the person will want to follow in parallel, for most of the conversation? Propose only if the answer is clearly yes. When unsure, update the closest existing stream. If several child sessions work on parts of the same line of work, they share one stream; list all their `sessionIds`.
 
 - Always call `streams_list_topics` first. A `duplicate_topic` error (also raised for a pending proposal) returns the existing stream; use its `id`.

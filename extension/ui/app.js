@@ -112,6 +112,19 @@ async function act(action, input, description) {
     }
 }
 
+// Seeding proposes several streams at once; approving them should take one click.
+let pendingProposals = [];
+$("approve-all").addEventListener("click", async () => {
+    const batch = pendingProposals;
+    try {
+        for (const topic of batch) await post("/actions", { action: "approve", id: topic.id });
+        $("announcer").textContent = `${batch.length} streams approved`;
+        $("error").textContent = "";
+    } catch (error) {
+        $("error").textContent = `Couldn't approve every stream: ${error.message}`;
+    }
+});
+
 // ---------------------------------------------------------------------------
 // Card menu: rename, archive or restore, delete
 
@@ -295,7 +308,7 @@ function buildCard(topic) {
     if (topic.proposed) {
         if (topic.reason) {
             const reason = el("p", "topic__reason");
-            reason.append(el("span", "topic__reason-label", "Why a new stream: "), topic.reason);
+            reason.append(el("span", "topic__reason-label", "Why: "), topic.reason);
             article.append(reason);
         }
         if (!readOnly) {
@@ -443,6 +456,8 @@ function render(payload, { animate = true } = {}) {
     }
 
     $("proposals").hidden = proposals.length === 0;
+    $("approve-all").hidden = readOnly || proposals.length < 2;
+    pendingProposals = proposals;
     $("empty").hidden = active.length + proposals.length > 0;
     $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "stream" : "streams"}` : "";
     $("active-count").textContent = String(active.length + proposals.length);

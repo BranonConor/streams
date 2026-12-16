@@ -20,6 +20,7 @@ const assets = new Map([
     ["/lockup-light.svg", "lockup-horizontal-deepwater.svg"],
     ["/lockup-dark.svg", "lockup-horizontal-mist.svg"],
     ["/currents.js", "currents.js"],
+    ["/fonts/Manrope.ttf", "fonts/Manrope.ttf"],
 ]);
 
 const MAX_BODY = 16 * 1024;
@@ -53,6 +54,7 @@ const types = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".ttf": "font/ttf",
 };
 
 /**

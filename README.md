@@ -32,6 +32,7 @@ When one orchestrator talks to you and delegates to several child sessions, the 
   | Archived | Muted, still | None |
 - **Four agent tools**: `streams_list_topics`, `streams_propose_topic`, `streams_update_topic`, `streams_archive_topic`.
 - **A companion skill** (`skills/streams/SKILL.md`) that tells the orchestrator when to create, update and archive topics, and what each status means.
+- **A seed skill** (`skills/streams-seed/SKILL.md`) for a one-time bootstrap: when Streams is opened in a conversation that already has history, the agent proposes the 2-4 ongoing workstreams it finds, and you approve them (one by one or with Approve all).
 - **A host-independent store** (`extension/src/store.mjs`) with validation, atomic writes, serialized mutations and session isolation. It has no Copilot dependency.
 
 Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
@@ -82,7 +83,7 @@ Checked against the Copilot app's bundled SDK docs and in a live app session:
 - After `extensions_reload` with a changed `extension.json`, the first call to a tool whose description changed can fail with "did not register its advertised contribution … with matching metadata". The app appears to compare against its cached copy of the old manifest. Nothing is saved by the failed call, and retrying (or starting a new session) works.
 - Tool calls receive the calling session's ID, which is how state stays isolated per conversation.
 - **Updates happen only when the orchestrator processes new information and calls a tool.** Child reports reach the panel when the root receives them, not continuously. Each card shows its last update time rather than implying live progress.
-- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams`) alongside the extension, since extensions that start on demand can't contribute skills.
+- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams` and `~/.copilot/skills/streams-seed`) alongside the extension, since extensions that start on demand can't contribute skills.
 
 Verified live: a root session with three concurrent child reviews, whose out-of-order reports updated their cards in place.
 
@@ -102,6 +103,7 @@ extension/            the Copilot extension (installed to ~/.copilot/extensions/
   ui/                 panel HTML, CSS, JS, WebGL currents and brand assets
   fixtures/           sample topics (never shown as live)
 skills/streams/       companion skill for the orchestrator
+skills/streams-seed/  one-time seeding from conversation history
 brand/                logos, brand board, guidelines, tokens
 docs/                 product proposal and original build prompt
 test/                 store and panel-server tests
@@ -113,4 +115,4 @@ No billing, login, database, custom orchestration, per-topic chats, knowledge gr
 
 ## License
 
-Code is MIT licensed. The Streams name, logos and brand assets belong to HappyMachines and are not covered by the code license. Typefaces (Cormorant Garamond, Manrope) are not redistributed; the UI falls back to system fonts.
+Code is MIT licensed. The Streams name, logos and brand assets belong to HappyMachines and are not covered by the code license. The panel bundles Manrope, the brand's interface and wordmark typeface, under the SIL Open Font License (`extension/ui/fonts/OFL.txt`).

@@ -55,11 +55,17 @@
 
       <div class="tabpanel" role="tabpanel" id="panel-active" aria-labelledby="tab-active">
         <section class="proposals" id="proposals" aria-labelledby="proposals-label" hidden>
-          <p class="section-label" id="proposals-label">Awaiting your approval</p>
+          <div class="section-head">
+            <p class="section-label" id="proposals-label">Awaiting your approval</p>
+            <button class="button button--quiet" type="button" id="approve-all" hidden>Approve all</button>
+          </div>
           <ol class="topics" id="proposal-topics" role="list"></ol>
         </section>
         <ol class="topics" id="topics" role="list" aria-label="Active streams"></ol>
-        <p class="empty" id="empty" hidden>Streams will appear as this conversation develops.</p>
+        <div class="empty" id="empty" hidden>
+          <p>Streams will appear as this conversation develops.</p>
+          <p class="empty__hint">Already deep into work? Ask Copilot to seed Streams from this conversation.</p>
+        </div>
       </div>
 
       <div class="tabpanel" role="tabpanel" id="panel-archived" aria-labelledby="tab-archived" hidden>
@@ -70,7 +76,6 @@
 
     <footer class="footnote">
       <p id="freshness">Updated when the orchestrator processes new information.</p>
-      <p class="attribution">A HappyMachines experiment</p>
     </footer>
 
     <script>

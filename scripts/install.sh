@@ -31,5 +31,6 @@ install_dir() {
 
 install_dir "$root/extension" "$home/extensions/streams"
 install_dir "$root/skills/streams" "$home/skills/streams"
+install_dir "$root/skills/streams-seed" "$home/skills/streams-seed"
 
 echo "Done. Reload extensions in the Copilot app (or start a new session) to use Streams."
