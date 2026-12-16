@@ -31,6 +31,15 @@ You don't have to scroll back through a long chat to figure out what's going on.
 | **Pending** | Not started yet. |
 | **Completed** | Done and checked. |
 
+### Completed or needs input?
+
+You never have to say "looks good" just to move a card along. Copilot asks itself one question: *can this work keep going without you?*
+
+- **If yes, it's Completed.** Copilot finished what you asked and checked that it works. If you have more feedback later, the card simply goes back to In progress.
+- **If no, it's Needs input.** That only happens when Copilot asked you something, like "Option A or B?", or needs something only you can do, like approving, signing in or sharing a password. The card always says what it's waiting for.
+- **Nice-to-haves don't count.** A tip like "you could also add a profile picture" won't hold a card at Needs input. It's marked Completed with the tip written on the card.
+- **Copilot reads your next message.** If you say thanks, move on to something else, or build on what it made, Copilot takes that as a sign you're happy. A card that was only waiting for your okay becomes Completed, as long as the work was actually checked.
+
 ## Install
 
 **You need:** the GitHub Copilot app on a Mac or Linux computer. Windows hasn't been tested yet.
