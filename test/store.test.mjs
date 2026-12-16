@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { createTopicStore } from "../extension/src/store.mjs";
+import { createTopicStore, LIMITS } from "../extension/src/store.mjs";
 
 const fixtures = JSON.parse(
     await readFile(new URL("../extension/fixtures/example-topics.json", import.meta.url), "utf8"),
@@ -242,10 +242,11 @@ test("a repeated note is a no-op and history is capped", async () => {
     const repeat = await store.update({ id: topic.id, note: "Retest" });
     assert.equal(repeat.changed, false);
 
-    for (let i = 0; i < 30; i += 1) await store.update({ id: topic.id, note: `Run ${i}` });
+    const runs = LIMITS.log + 10;
+    for (let i = 0; i < runs; i += 1) await store.update({ id: topic.id, note: `Run ${i}` });
     const [saved] = await store.list();
-    assert.equal(saved.log.length, 20);
-    assert.equal(saved.log.at(-1).note, "Run 29");
+    assert.equal(saved.log.length, LIMITS.log);
+    assert.equal(saved.log.at(-1).note, `Run ${runs - 1}`);
     await rejects(store.update({ id: topic.id, note: " " }), "invalid_input");
 });
 

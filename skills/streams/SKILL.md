@@ -53,8 +53,15 @@ Call `streams_update_topic` on the relevant stream after anything that changes t
 
 - **summary**: rewrite it to say where the stream stands *now*, focused on the current iteration, in one or two sentences. Include open decisions, blockers and caveats when material. It is not a log.
 - **status**: move the chip with the work, in either direction. Starting a new iteration on a completed stream sets it to `in_progress`.
-- **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 20 notes in a collapsed history.
+- **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 200 notes in a collapsed history.
 - Patch only the streams that changed. If nothing meaningful changed, don't call the tool.
+
+**Bracket every iteration with two updates.** The chip is the first thing the user reads, so it must match what you are doing right now:
+
+1. **When you start** work on a request, before your first substantial step: set the stream to `in_progress` with a summary of what you're doing and a note such as "Started: scrollable history". Do this even if the stream is `completed` from the last round.
+2. **When you finish**, after verifying: set it to `completed` (or `needs_input`, `blocked`) with a summary of the outcome and a note such as "Shipped 3ff6d9f, 23 tests pass".
+
+Never leave a stream `completed` while you are working on it, and never jump straight from one `completed` to the next without the `in_progress` step in between. If you ask the user a question mid-work, set `needs_input` and state the question.
 
 When the user asks about a stream mid-work, answer normally in chat, then update that stream only if the answer changed its state. Don't propose a new card for the question.
 

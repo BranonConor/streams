@@ -126,7 +126,7 @@
           },
           "note": {
             "type": "string",
-            "description": "One line for the stream's history, e.g. \"Review found 5 store issues\" or \"Fixes pushed (ac32d92), 15/15 tests\". Max 200 characters. Kept newest 20."
+            "description": "One line for the stream's history, e.g. \"Review found 5 store issues\" or \"Fixes pushed (ac32d92), 15/15 tests\". Max 200 characters. Kept newest 200."
           }
         }
       }

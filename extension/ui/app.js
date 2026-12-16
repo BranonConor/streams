@@ -114,6 +114,52 @@ async function act(action, input, description) {
     }
 }
 
+// History is newest first and paged: the first page renders up front, and
+// older pages load as the reader scrolls near the end (or presses the button).
+const HISTORY_PAGE = 20;
+const historyShown = new Map(); // topic id -> entries shown, kept across re-renders
+
+function logRow(entry) {
+    const row = el("li");
+    const when = el("time", "topic__log-time", absolute.format(new Date(entry.at)));
+    when.dateTime = entry.at;
+    const state = el("span", "topic__log-status", STATUS_LABELS[entry.status] ?? entry.status);
+    row.append(when, " · ", state);
+    if (entry.note) row.append(" · ", el("span", "topic__log-note", entry.note));
+    return row;
+}
+
+function fillHistory(list, topic) {
+    const newestFirst = [...topic.log].reverse();
+    let shown = 0;
+    const more = el("li", "topic__log-more");
+    const button = el("button", "button button--quiet");
+    button.type = "button";
+    more.append(button);
+    const showMore = () => {
+        const next = Math.min(newestFirst.length, shown + HISTORY_PAGE);
+        for (const entry of newestFirst.slice(shown, next)) list.insertBefore(logRow(entry), more);
+        shown = next;
+        historyShown.set(topic.id, shown);
+        const left = newestFirst.length - shown;
+        more.hidden = left === 0;
+        button.textContent = `Show ${Math.min(left, HISTORY_PAGE)} older`;
+    };
+    list.append(more);
+    const remembered = historyShown.get(topic.id) ?? HISTORY_PAGE;
+    while (shown < Math.min(remembered, newestFirst.length) || shown === 0) {
+        showMore();
+        if (shown >= newestFirst.length) break;
+    }
+    button.addEventListener("click", showMore);
+    new IntersectionObserver(
+        (seen) => {
+            if (seen.some((s) => s.isIntersecting) && !more.hidden) showMore();
+        },
+        { root: list, rootMargin: "0px 0px 48px 0px" },
+    ).observe(more);
+}
+
 // History opens like water filling a channel: the log grows to its height while
 // entries drift in one after another. Closing reverses it more quickly. With
 // reduced motion the native instant toggle is kept.
@@ -136,10 +182,12 @@ function toggleHistory(event, details, list) {
             [{ height: "0px", marginTop: "0px" }, { height: `${height}px`, marginTop: "6px" }],
             { duration: 320, easing: ease },
         ).finished.then(done, done);
-        [...list.children].slice(0, 8).forEach((row, i) =>
+        // Top to bottom. Every row animates so none pops in early; rows past
+        // the first few share the last delay so long logs still settle quickly.
+        [...list.children].forEach((row, i) =>
             row.animate(
                 [{ opacity: 0, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }],
-                { duration: 260, delay: 40 + i * 35, easing: ease, fill: "backwards" },
+                { duration: 260, delay: 40 + Math.min(i, 8) * 35, easing: ease, fill: "backwards" },
             ),
         );
     } else {
@@ -418,15 +466,9 @@ function buildCard(topic) {
         label.addEventListener("click", (event) => toggleHistory(event, history, entries));
         const entries = el("ol", "topic__log");
         entries.setAttribute("role", "list");
-        for (const entry of [...topic.log].reverse()) {
-            const row = el("li");
-            const when = el("time", "topic__log-time", absolute.format(new Date(entry.at)));
-            when.dateTime = entry.at;
-            const state = el("span", "topic__log-status", STATUS_LABELS[entry.status] ?? entry.status);
-            row.append(when, " · ", state);
-            if (entry.note) row.append(" · ", el("span", "topic__log-note", entry.note));
-            entries.append(row);
-        }
+        entries.setAttribute("aria-label", `History of ${topic.title}`);
+        entries.tabIndex = 0;
+        fillHistory(entries, topic);
         history.append(label, entries);
         article.append(history);
     }
@@ -467,9 +509,14 @@ function renderList(list, topics, animate, statusChanges) {
             continue;
         }
         const card = buildCard(topic);
-        if (known?.element.querySelector(".topic__history")?.open) {
+        const oldHistory = known?.element.querySelector(".topic__history");
+        if (oldHistory?.open) {
             const history = card.querySelector(".topic__history");
-            if (history) history.open = true;
+            if (history) {
+                history.open = true;
+                const scroll = oldHistory.querySelector(".topic__log")?.scrollTop ?? 0;
+                requestAnimationFrame(() => (history.querySelector(".topic__log").scrollTop = scroll));
+            }
         }
         if (animate && known) card.classList.add("topic--changed");
         if (animate && known && known.status !== topic.status) {

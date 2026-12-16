@@ -307,10 +307,15 @@ main { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   .topic__chevron { transition: none; }
 }
+/* Long histories scroll inside the card instead of stretching it. */
 .topic__log {
   list-style: none;
   margin: 6px 0 0;
-  padding: 0 0 0 10px;
+  padding: 0 6px 0 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   border-left: 2px solid var(--s-border);
   display: grid;
   gap: 4px;
@@ -318,6 +323,7 @@ main { flex: 1; }
   color: var(--s-muted);
 }
 .topic__log-status { font-weight: 600; }
+.topic__log-more { padding: 2px 0 4px; }
 .topic__log-note { color: var(--s-text); overflow-wrap: anywhere; }
 
 /* --- Flowing currents ------------------------------------------------------

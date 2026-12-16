@@ -18,7 +18,7 @@ export const LIMITS = {
     topics: 200,
     note: 200,
     reason: 300,
-    log: 20,
+    log: 200,
 };
 
 /** Error with a stable machine-readable code the orchestrator can act on. */
