@@ -51,7 +51,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "One or two sentences on the current situation, not a log. Max 600 characters."
+            "description": "Where it stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon. Max 240 characters."
           },
           "status": {
             "type": "string",
@@ -77,7 +77,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "One sentence telling the person why this is a separate line of work, e.g. \"You asked for a pricing page, which is unrelated to the current build.\" Max 300 characters."
+            "description": "One sentence telling the person why this is a separate line of work, e.g. \"You asked for a pricing page, which is unrelated to the current build.\" Max 160 characters."
           }
         }
       }
@@ -101,7 +101,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "Replacement summary of where this stream stands now, focused on the latest iteration. For needs_input, state the question; for blocked, state what blocks it."
+            "description": "Where this stream stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon. For needs_input, state the question; for blocked, what blocks it. Max 240 characters."
           },
           "status": {
             "type": "string",

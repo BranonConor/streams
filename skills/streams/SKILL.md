@@ -57,7 +57,7 @@ For example, "build the feature", "review it", "fix the findings", "revert the o
 
 Call `streams_update_topic` on the relevant stream after anything that changes the user's understanding of it: a new request, a child report, a review result, a decision or answer, a failure or blocker, or a verified completion.
 
-- **summary**: rewrite it to say where the stream stands *now*, focused on the current iteration, in one or two sentences. Include open decisions, blockers and caveats when material. It is not a log.
+- **summary**: rewrite it to say where the stream stands *now*, following [Write for a glance](#write-for-a-glance). It is not a log.
 - **status**: move the chip with the work, in either direction. Starting a new iteration on a completed stream sets it to `in_progress`.
 - **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 200 notes in a collapsed history.
 - Patch only the streams that changed. Any change to files, commits, installs or test results counts as a change, however small. Skip the tool only when the turn did no work, for example when you just answered a question.
@@ -84,6 +84,24 @@ When the user asks about a stream mid-work, answer normally in chat, then update
 - A child session ending is not proof of completion. Mark `completed` only on verified results; otherwise say what is unverified.
 - Statuses can move in either direction as evidence changes.
 - A conversation topic with no child session can still be in progress, need input or be completed.
+
+### Write for a glance
+
+The person reads cards in a narrow side panel, often mid-task. Write every summary, note and reason so they get it in two seconds.
+
+- **Short.** A summary is one short sentence, two at most (240 characters max). A note is a few words. A reason is one short sentence.
+- **Plain words.** Write like you're telling a coworker in passing. Say what changed and what's next, not how.
+- **No codes.** Leave out PR and issue numbers, commit hashes, file names, branch names, session IDs and tool names. They belong in the chat, not on the card. One name is fine when the person needs it to act, like "Waiting on Jon."
+- **Lead with what matters.** Start with the state or the ask: "Ready for review," "Waiting on Jon," "Blocked: the build is failing."
+- **One thing.** If you need a list or a second paragraph, it's too long. Pick the most important point.
+
+| Too much | Just right |
+|---|---|
+| The four-layer React stack #50808 (#50802 → #50792 → #50804 → #45356) has your feedback applied. CI is green, it's out of draft, and with design eng and DB eng for review. | Ready for review. Your feedback is in and checks pass. |
+| primer/react#9122 (showTrailingConnector) is a draft at fe1a4814, green and waiting on Siddharth. | Waiting on Siddharth's review. A fix for the line crossing breaks is underway. |
+| From earlier in this conversation: the Findings inbox drawer data and scrolling work, both waiting on Jon. | From earlier: the findings drawer work, waiting on Jon. |
+
+If the tool says your text is too long, shorten it. Don't split it across fields.
 
 ### Completed or needs input?
 

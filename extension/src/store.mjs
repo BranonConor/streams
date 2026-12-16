@@ -12,12 +12,12 @@ export const STATUSES = ["pending", "in_progress", "needs_input", "blocked", "co
 
 export const LIMITS = {
     title: 80,
-    summary: 600,
+    summary: 240,
     sessionIds: 20,
     sessionId: 200,
     topics: 200,
-    note: 200,
-    reason: 300,
+    note: 120,
+    reason: 160,
     log: 200,
 };
 
@@ -39,7 +39,10 @@ function cleanText(value, field, max) {
     if (typeof value !== "string") fail("invalid_input", `${field} must be a string.`);
     const text = value.replace(/\s+/g, " ").trim();
     if (!text) fail("invalid_input", `${field} must not be empty.`);
-    if (text.length > max) fail("invalid_input", `${field} must be ${max} characters or fewer.`);
+    // The agent reads this error, so tell it how to fix the text, not just the limit.
+    if (text.length > max) {
+        fail("invalid_input", `${field} must be ${max} characters or fewer. Say it shorter, in plain words a busy person gets at a glance.`);
+    }
     return text;
 }
 
