@@ -1,8 +1,8 @@
-![Streams: many streams, one clear view](docs/images/hero.jpg)
+![Streams: orchestration, but serene](docs/images/hero.jpg)
 
 # Streams
 
-**Many streams. One clear view.**
+**Orchestration, but serene.**
 
 Streams is a side panel for the [GitHub Copilot app](https://github.com/features/copilot). When Copilot is juggling several pieces of work for you at once, Streams shows each one as a simple card: what it is, where it stands, and whether it needs you.
 
