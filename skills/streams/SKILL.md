@@ -12,6 +12,12 @@ description: >-
 
 Streams is a derived, read-only view of the subjects this conversation is tracking. The transcript and child sessions remain the record of work; Streams is the summary the user glances at. Keep it accurate, quiet and current.
 
+## The one rule you must not skip
+
+**Every request that leads to work gets two updates on its stream: one when you start and one when you finish.** This holds no matter how small the request is: a copy tweak, a one-line fix, a README edit, a quick check or a reinstall all count. Small, fast rounds are exactly the ones that get forgotten, and a stale chip is the panel's worst failure.
+
+Before you send your final reply in any turn, ask: *did I change, ship, install or verify anything?* If yes, the right stream must already say so in its latest note and status. If it doesn't, update it before you reply. Turns where you only answer a question don't need an update, unless the answer changed where a stream stands.
+
 ## Setup
 
 - Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` when the user asks for Streams or when you start orchestrating parallel work. Reuse the same `instanceId`.
@@ -54,7 +60,7 @@ Call `streams_update_topic` on the relevant stream after anything that changes t
 - **summary**: rewrite it to say where the stream stands *now*, focused on the current iteration, in one or two sentences. Include open decisions, blockers and caveats when material. It is not a log.
 - **status**: move the chip with the work, in either direction. Starting a new iteration on a completed stream sets it to `in_progress`.
 - **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 200 notes in a collapsed history.
-- Patch only the streams that changed. If nothing meaningful changed, don't call the tool.
+- Patch only the streams that changed. Any change to files, commits, installs or test results counts as a change, however small. Skip the tool only when the turn did no work, for example when you just answered a question.
 
 **Bracket every iteration with two updates.** The chip is the first thing the user reads, so it must match what you are doing right now:
 
