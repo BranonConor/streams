@@ -31,10 +31,13 @@ let readOnly = true;
 let currents;
 let preferences = { theme: document.documentElement.dataset.themePref ?? "system", currents: true };
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const relative = {
+    long: new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }),
+    short: new Intl.RelativeTimeFormat(undefined, { numeric: "auto", style: "short" }),
+};
 const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function ago(iso) {
+function ago(iso, style = "long") {
     const seconds = Math.round((Date.parse(iso) - Date.now()) / 1000);
     const steps = [
         [60, "second"],
@@ -46,7 +49,7 @@ function ago(iso) {
     let value = seconds;
     for (const [size, unit] of steps) {
         if (Math.abs(value) < size) {
-            return unit === "second" && Math.abs(value) < 45 ? "just now" : relative.format(Math.round(value), unit);
+            return unit === "second" && Math.abs(value) < 45 ? "just now" : relative[style].format(Math.round(value), unit);
         }
         value /= size;
     }
@@ -262,8 +265,17 @@ function buildCard(topic) {
     title.id = `title-${topic.id}`;
     title.append(el("span", `dot dot--${dotState(topic)}`), topic.title);
     title.firstChild.setAttribute("aria-hidden", "true");
-    const end = el("div", "topic__end");
-    end.append(statusChip(topic));
+    // The timestamp sits beside the status so each iteration reads as one line:
+    // what state it is in and how fresh that is. Screen readers hear the prefix.
+    const time = el("time", "topic__time");
+    time.dateTime = topic.updatedAt;
+    time.title = absolute.format(new Date(topic.updatedAt));
+    time.append(el("span", "visually-hidden", `${topic.proposed ? "Proposed" : "Updated"} `), el("span", "topic__ago", ago(topic.updatedAt, "short")));
+    const line = el("div", "topic__line");
+    const state = el("div", "topic__state");
+    state.append(time, statusChip(topic));
+    line.append(title, state);
+    head.append(line);
     if (!readOnly) {
         const anchor = el("div", "popover-anchor");
         const button = el("button", "icon-button menu-button");
@@ -276,9 +288,8 @@ function buildCard(topic) {
             '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></g></svg>';
         button.addEventListener("click", () => showMenu(topic, button, item));
         anchor.append(button);
-        end.append(anchor);
+        head.append(anchor);
     }
-    head.append(title, end);
     article.append(head, el("p", "topic__summary", topic.summary));
 
     if (topic.proposed) {
@@ -301,11 +312,6 @@ function buildCard(topic) {
     }
 
     const meta = el("p", "topic__meta");
-    const time = el("time", "topic__time", `${topic.proposed ? "Proposed" : "Updated"} ${ago(topic.updatedAt)}`);
-    time.dateTime = topic.updatedAt;
-    time.dataset.prefix = topic.proposed ? "Proposed" : "Updated";
-    time.title = absolute.format(new Date(topic.updatedAt));
-    meta.append(time);
     if (topic.declined) meta.append(el("span", "", "Declined"));
     if (topic.sessionIds?.length) {
         const sessions = el("span", "topic__sessions");
@@ -317,7 +323,7 @@ function buildCard(topic) {
         sessions.title = topic.sessionIds.join("\n");
         meta.append(sessions);
     }
-    article.append(meta);
+    if (meta.childElementCount) article.append(meta);
 
     // Newest first: the card shows where the stream is now; history is secondary.
     if (topic.log?.length) {
@@ -466,7 +472,7 @@ function renderFreshness() {
         ? `Last change ${ago(latest)}. Updated when the orchestrator processes new information.`
         : "Updated when the orchestrator processes new information.";
     for (const time of document.querySelectorAll(".topic__time")) {
-        time.textContent = `${time.dataset.prefix ?? "Updated"} ${ago(time.dateTime)}`;
+        time.querySelector(".topic__ago").textContent = ago(time.dateTime, "short");
     }
 }
 

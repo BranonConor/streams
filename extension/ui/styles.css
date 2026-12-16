@@ -152,12 +152,26 @@ main { flex: 1; }
   min-width: 0;
 }
 
+/* Title and state share a line when they fit; otherwise the state drops under
+   the title, left-aligned, while the menu stays pinned top right. */
 .topic__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 4px;
+}
+.topic__line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 10px;
+  min-width: 0;
+}
+.topic__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .topic__title {
@@ -373,11 +387,12 @@ main { flex: 1; }
 .settings__toggle input { accent-color: var(--s-accent); margin: 0; }
 
 /* --- Card actions --------------------------------------------------------- */
-.topic__end {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
+.topic__head .popover-anchor { margin-top: 1px; }
+.topic__time {
+  color: var(--s-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .menu-button { width: 24px; height: 24px; margin-right: -6px; }
 .menu { display: grid; gap: 1px; }
