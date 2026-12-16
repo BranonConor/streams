@@ -31,7 +31,23 @@ You don't have to scroll back through a long chat to figure out what's going on.
 
 ## Install
 
-**You need:** the GitHub Copilot app on a Mac or Linux computer, and `git`. Windows hasn't been tested yet.
+**You need:** the GitHub Copilot app on a Mac or Linux computer. Windows hasn't been tested yet.
+
+### The easy way: ask Copilot
+
+Copy this prompt into a Copilot chat and send it:
+
+```text
+Install Streams for me from https://github.com/BranonConor/streams.
+Clone the repo into ~/.copilot/streams-src (or run git pull there if it
+already exists), then run ./scripts/install.sh from that folder. When it
+finishes, reload extensions and open the Streams canvas
+(canvasId "streams", instanceId "streams"). Tell me if any step fails.
+```
+
+Copilot downloads Streams, installs it, and opens the panel. To update later, send the same prompt again.
+
+### By hand
 
 1. **Download Streams.** Open a terminal and run:
 
@@ -49,8 +65,6 @@ You don't have to scroll back through a long chat to figure out what's going on.
    This copies Streams into your Copilot folder (`~/.copilot`). Nothing else on your computer is changed.
 
 3. **Turn it on.** Start a new chat in the Copilot app. In a chat you already had open, type **"reload extensions"** first.
-
-That's it.
 
 ## Use it
 
@@ -77,7 +91,7 @@ The panel opens on the right. As Copilot works, it adds and updates cards for yo
 
 ## Update or remove
 
-**Update:** in the `streams` folder, run:
+**Update:** send the install prompt above to Copilot again. Or, in the `streams` folder, run:
 
 ```sh
 git pull
