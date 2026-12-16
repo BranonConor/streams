@@ -4,6 +4,8 @@
 
 **Orchestration, but serene.**
 
+Agentic workstream visualizer for the GitHub Copilot App.
+
 Streams is a side panel for the [GitHub Copilot app](https://github.com/features/copilot). When Copilot is juggling several pieces of work for you at once, Streams shows each one as a simple card: what it is, where it stands, and whether it needs you.
 
 You don't have to scroll back through a long chat to figure out what's going on. Just glance at the panel.
