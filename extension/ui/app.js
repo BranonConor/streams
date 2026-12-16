@@ -63,6 +63,46 @@ function el(tag, className, text) {
     return node;
 }
 
+// Card text may contain [words](https://...) links. Build them as real nodes
+// with textContent, never as HTML, and only for http(s) addresses.
+const LINK_PATTERN = /\[([^\[\]\n]{1,80})\]\((https?:\/\/[^\s()]{1,2000})\)/g;
+
+function richText(text) {
+    const fragment = document.createDocumentFragment();
+    let last = 0;
+    for (const match of text.matchAll(LINK_PATTERN)) {
+        let href = null;
+        try {
+            const url = new URL(match[2]);
+            if (url.protocol === "https:" || url.protocol === "http:") href = url.href;
+        } catch {}
+        if (!href) continue;
+        fragment.append(text.slice(last, match.index));
+        const link = el("a", "topic__link", match[1]);
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.title = href;
+        fragment.append(link);
+        last = match.index + match[0].length;
+    }
+    fragment.append(text.slice(last));
+    return fragment;
+}
+
+// The sandboxed frame may not be allowed to open windows, so ask the
+// extension to open the link in the default browser. Fall back to the frame.
+document.addEventListener("click", async (event) => {
+    const link = event.target.closest?.("a.topic__link");
+    if (!link || event.defaultPrevented) return;
+    event.preventDefault();
+    try {
+        await post("/actions", { action: "open_link", url: link.href });
+    } catch {
+        window.open(link.href, "_blank", "noopener");
+    }
+});
+
 function icon(name) {
     const span = el("span", "status__icon");
     span.setAttribute("aria-hidden", "true");
@@ -125,7 +165,11 @@ function logRow(entry) {
     when.dateTime = entry.at;
     const state = el("span", "topic__log-status", STATUS_LABELS[entry.status] ?? entry.status);
     row.append(when, " · ", state);
-    if (entry.note) row.append(" · ", el("span", "topic__log-note", entry.note));
+    if (entry.note) {
+        const note = el("span", "topic__log-note");
+        note.append(richText(entry.note));
+        row.append(" · ", note);
+    }
     return row;
 }
 
@@ -446,12 +490,14 @@ function buildCard(topic) {
         anchor.append(button);
         head.append(anchor);
     }
-    article.append(head, el("p", "topic__summary", topic.summary));
+    const summary = el("p", "topic__summary");
+    summary.append(richText(topic.summary));
+    article.append(head, summary);
 
     if (topic.proposed) {
         if (topic.reason) {
             const reason = el("p", "topic__reason");
-            reason.append(el("span", "topic__reason-label", "Why: "), topic.reason);
+            reason.append(el("span", "topic__reason-label", "Why: "), richText(topic.reason));
             article.append(reason);
         }
         if (!readOnly) {
@@ -469,16 +515,6 @@ function buildCard(topic) {
 
     const meta = el("p", "topic__meta");
     if (topic.declined) meta.append(el("span", "", "Declined"));
-    if (topic.sessionIds?.length) {
-        const sessions = el("span", "topic__sessions");
-        sessions.append(`${topic.sessionIds.length === 1 ? "Session" : "Sessions"} `);
-        topic.sessionIds.forEach((id, i) => {
-            if (i) sessions.append(", ");
-            sessions.append(el("code", "", id.length > 12 ? `${id.slice(0, 8)}…` : id));
-        });
-        sessions.title = topic.sessionIds.join("\n");
-        meta.append(sessions);
-    }
     if (meta.childElementCount) article.append(meta);
 
     // Newest first: the card shows where the stream is now; history is secondary.
@@ -510,7 +546,6 @@ const signatureOf = (topic) =>
         topic.title,
         topic.summary,
         topic.status,
-        topic.sessionIds,
         topic.updatedAt,
         topic.archived,
         topic.proposed,

@@ -4,6 +4,7 @@
 // persists and broadcasts the state it is given. Nothing here depends on
 // Copilot APIs so another host adapter could reuse it unchanged.
 
+import { visibleText } from "./links.mjs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
@@ -39,8 +40,11 @@ function cleanText(value, field, max) {
     if (typeof value !== "string") fail("invalid_input", `${field} must be a string.`);
     const text = value.replace(/\s+/g, " ").trim();
     if (!text) fail("invalid_input", `${field} must not be empty.`);
+    // Link addresses are hidden on the card, so they don't count toward the
+    // limit. The raw cap keeps a pile of long links from bloating the file.
+    if (text.length > max * 8) fail("invalid_input", `${field} has too many or too long links.`);
     // The agent reads this error, so tell it how to fix the text, not just the limit.
-    if (text.length > max) {
+    if (visibleText(text).length > max) {
         fail("invalid_input", `${field} must be ${max} characters or fewer. Say it shorter, in plain words a busy person gets at a glance.`);
     }
     return text;

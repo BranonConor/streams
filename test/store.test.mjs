@@ -291,3 +291,12 @@ test("restore refuses to create a duplicate and remove deletes outright", async 
     assert.deepEqual(saved.topics.map((t) => t.id), ["build-2"]);
     await rejects(store.remove({ id: first.id }), "unknown_topic");
 });
+
+test("link addresses don't count toward text limits, but the words do", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "streams-links-"));
+    const store = createTopicStore({ filePath: join(dir, "topics.json"), sessionId: "s", now: () => new Date() });
+    const url = `https://github.com/org/repo/pull/1?${"x".repeat(150)}`;
+    const { topic } = await store.create({ title: "Linked", status: "in_progress", summary: `${"a".repeat(LIMITS.summary - 20)} [Your PR](${url})` });
+    assert.ok(topic.summary.includes(url));
+    await assert.rejects(store.update({ id: topic.id, summary: `${"b".repeat(LIMITS.summary)} [Your PR](${url})` }), /characters or fewer/);
+});

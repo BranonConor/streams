@@ -14,7 +14,7 @@ You don't have to scroll back through a long chat to figure out what's going on.
 
 ## What you get
 
-- **One card per piece of work.** For example "Checkout redesign" or "Database migration". Copilot keeps each card up to date as it works.
+- **One card per piece of work.** For example "Checkout redesign" or "Database migration". Copilot keeps each card up to date as it works. Cards can link to the PR, issue or doc they're about, so you can jump straight to it.
 - **A clear status on every card.** In progress, needs input, blocked, pending or completed, always written out in words.
 - **You stay in charge.** Copilot can only *suggest* a new card. It shows up under "Awaiting your approval", and you decide whether to keep it.
 - **A short history.** Open "History" on any card to see what happened, newest first.

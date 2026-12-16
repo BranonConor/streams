@@ -32,7 +32,7 @@ Sample mode is labelled "Sample data. Not live activity." and never touches real
 
 ## What's included
 
-- **A canvas** for the GitHub Copilot app: a single-column list of stream cards with title, status chip (icon plus text), a short summary, last update, linked session IDs and a collapsed history. A small status dot sits beside each title. Cards update in place and never reorder. Active and Archived tabs keep a long archive from burying current work. Works at narrow panel widths.
+- **A canvas** for the GitHub Copilot app: a single-column list of stream cards with title, status chip (icon plus text), a short summary (which may contain links), last update and a collapsed history. A small status dot sits beside each title. Cards update in place and never reorder. Active and Archived tabs keep a long archive from burying current work. Works at narrow panel widths.
 - **You approve new streams.** The agent can only *propose* a stream, with a reason. Proposals appear under "Awaiting your approval" with Approve and Decline buttons. Approved ones become normal streams; declined ones are archived and marked so the agent sees your answer.
 - **Card menu**: rename, archive, restore and delete (with a confirmation), usable from the keyboard. These are panel-only; the agent has no tool to delete streams or approve its own proposals.
 - **Display settings**: System, Light or Dark theme, and a switch for the flowing currents. Saved per user in `~/.copilot/extensions/streams/artifacts/preferences.json` and kept across reinstalls.

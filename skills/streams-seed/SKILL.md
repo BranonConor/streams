@@ -36,7 +36,7 @@ Read back through the conversation, including child session reports and checkpoi
 For each stream, call `streams_propose_topic` with:
 
 - `title`: broad and stable.
-- `summary`: where it stands now, in one short sentence of plain words, like "Ready for review" or "Waiting on Jon." No PR numbers, hashes, file names or session IDs. For `needs_input` state the question; for `blocked` state what blocks it. Follow "Write for a glance" in the `streams` skill.
+- `summary`: where it stands now, in one short sentence of plain words, like "Ready for review" or "Waiting on Jon." No PR numbers, hashes, file names or session IDs; link a PR or doc behind plain words instead, like `[Your PR](https://…) is ready for review`. For `needs_input` state the question; for `blocked` state what blocks it. Follow "Write for a glance" in the `streams` skill.
 - `status`: the evidence-based status. It takes effect once the user approves.
 - `sessionIds`: child sessions that inform it, only when actually known.
 - `reason`: start with "From earlier:" and name the work in a few plain words, like "From earlier: the findings drawer work."

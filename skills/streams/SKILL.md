@@ -92,12 +92,13 @@ The person reads cards in a narrow side panel, often mid-task. Write every summa
 - **Short.** A summary is one short sentence, two at most (240 characters max). A note is a few words. A reason is one short sentence.
 - **Plain words.** Write like you're telling a coworker in passing. Say what changed and what's next, not how.
 - **No codes.** Leave out PR and issue numbers, commit hashes, file names, branch names, session IDs and tool names. They belong in the chat, not on the card. One name is fine when the person needs it to act, like "Waiting on Jon."
+- **Link instead of citing.** When a PR, issue, doc or page is worth opening, link it behind plain words: `[Your PR](https://github.com/org/repo/pull/123) is ready for review.` Only the words show on the card, and only they count toward the limit. Use full `https://` links, at most one or two per card.
 - **Lead with what matters.** Start with the state or the ask: "Ready for review," "Waiting on Jon," "Blocked: the build is failing."
 - **One thing.** If you need a list or a second paragraph, it's too long. Pick the most important point.
 
 | Too much | Just right |
 |---|---|
-| The four-layer React stack #50808 (#50802 → #50792 → #50804 → #45356) has your feedback applied. CI is green, it's out of draft, and with design eng and DB eng for review. | Ready for review. Your feedback is in and checks pass. |
+| The four-layer React stack #50808 (#50802 → #50792 → #50804 → #45356) has your feedback applied. CI is green, it's out of draft, and with design eng and DB eng for review. | [Ready for review](https://github.com/org/repo/pull/50808). Your feedback is in and checks pass. |
 | primer/react#9122 (showTrailingConnector) is a draft at fe1a4814, green and waiting on Siddharth. | Waiting on Siddharth's review. A fix for the line crossing breaks is underway. |
 | From earlier in this conversation: the Findings inbox drawer data and scrolling work, both waiting on Jon. | From earlier: the findings drawer work, waiting on Jon. |
 

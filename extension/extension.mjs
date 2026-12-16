@@ -5,11 +5,13 @@
 // It is deliberately not named extension.json: that file would keep the
 // process asleep until the panel opens, and the nudge's hooks need it running.
 
+import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 
 import manifest from "./declarations.json" with { type: "json" };
 import { preferencesStore, storeFor } from "./src/host.mjs";
+import { safeUrl } from "./src/links.mjs";
 import { createNudge } from "./src/nudge.mjs";
 import { startViewServer } from "./src/server.mjs";
 
@@ -97,7 +99,18 @@ const panelActions = {
     restore: (store, input) => store.restore(input),
     delete: (store, input) => store.remove(input),
     seed: (store) => requestSeed(store),
+    open_link: (_store, input) => openLink(input?.url),
 };
+
+// The panel runs in a sandboxed frame that may not be allowed to open new
+// windows, so links open in the person's default browser from here instead.
+function openLink(value) {
+    const url = safeUrl(value);
+    if (!url) throw Object.assign(new Error("Only http and https links can be opened."), { code: "invalid_input" });
+    const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+    spawn(command, [url], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    return { opened: true };
+}
 
 // The panel can't talk to the agent, but this process can. Seeding asks the
 // agent to read the conversation once and propose its ongoing streams. Only an

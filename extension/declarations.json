@@ -51,7 +51,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "Where it stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon. Max 240 characters."
+            "description": "Where it stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon; link a PR or doc behind words instead, like [Your PR](https://...). Max 240 visible characters."
           },
           "status": {
             "type": "string",
@@ -101,7 +101,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "Where this stream stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon. For needs_input, state the question; for blocked, what blocks it. Max 240 characters."
+            "description": "Where this stream stands now, in plain words: one short sentence, two at most. No IDs, hashes or jargon; link a PR or doc behind words instead, like [Your PR](https://...). For needs_input, state the question; for blocked, what blocks it. Max 240 visible characters."
           },
           "status": {
             "type": "string",
