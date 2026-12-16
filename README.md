@@ -98,6 +98,7 @@ The panel opens on the right. As Copilot works, it adds and updates cards for yo
 - **Each chat has its own cards.** The cards in one chat never show up in another.
 - **Cards update when Copilot replies.** Copilot updates them as it works, not every second. Each card shows when it last changed.
 - **Everything stays on your computer.** Cards are saved in the chat's own folder. The panel makes no network requests, and nothing is sent anywhere.
+- **Copilot gets a reminder if it forgets.** If Copilot changes files but doesn't update a card, Streams reminds it once before it finishes. Chats without cards are never interrupted.
 - **It's an experiment.** Copilot follows written guidance about how to keep cards tidy and honest. Usually it does a good job, but it can still make a mistake. You can always rename, archive or delete a card.
 
 ## Update or remove

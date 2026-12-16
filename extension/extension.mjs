@@ -1,14 +1,16 @@
 // Streams for GitHub Copilot.
 //
-// extension.json declares the canvas and topic tools so the app can list them
-// without starting this process. This entry point only wires those
-// declarations to the domain store and the panel server.
+// declarations.json holds the canvas and topic tool declarations. This entry
+// point wires them to the domain store, the panel server and the update nudge.
+// It is deliberately not named extension.json: that file would keep the
+// process asleep until the panel opens, and the nudge's hooks need it running.
 
 import { readFile } from "node:fs/promises";
 import { createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 
-import manifest from "./extension.json" with { type: "json" };
+import manifest from "./declarations.json" with { type: "json" };
 import { preferencesStore, storeFor } from "./src/host.mjs";
+import { createNudge } from "./src/nudge.mjs";
 import { startViewServer } from "./src/server.mjs";
 
 const preferences = preferencesStore();
@@ -134,7 +136,30 @@ function sessionSource(ctxSession, sessionId) {
 
 const [declaration] = manifest.canvases;
 
+const nudge = createNudge({
+    hasStreams: async (sessionId) => (await storeFor(session, sessionId).list()).length > 0,
+});
+const hookSession = (input) => input?.sessionId ?? session?.sessionId;
+
 session = await joinSession({
+    hooks: {
+        handlers: {
+            onUserPromptSubmitted: async (input) => {
+                nudge.startRound(hookSession(input));
+            },
+            onPostToolUse: async (input) => {
+                nudge.toolUsed(hookSession(input), input.toolName, input.toolArgs);
+            },
+            // A failed nudge must never get in the way of the agent finishing.
+            onAgentStop: async (input) => {
+                try {
+                    return await nudge.beforeStop(hookSession(input), input);
+                } catch {
+                    return undefined;
+                }
+            },
+        },
+    },
     tools: {
         definitions: manifest.tools.map((definition) => ({
             ...definition,

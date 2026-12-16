@@ -61,6 +61,7 @@ Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
 - **Few, long-lived streams.** The skill and tool descriptions steer the agent to keep one stream per line of work (e.g. Build, Testing) and update it each iteration, reopening completed streams instead of creating new ones. Proposing a stream echoes the other active streams back as a reminder.
 - **Iteration history.** Each update can add a one-line `note`; status changes are recorded too. Cards keep the newest 200 in a collapsed History that scrolls and loads older entries as you go.
 - **No duplicates.** Proposing a stream whose title matches an active stream or pending proposal (ignoring case and punctuation) fails and returns the existing one so the agent updates it instead.
+- **Update nudge.** Hooks watch each round (one user message and the agent's work on it). If the agent edited or created files, or ran `git commit`/`git push`, without calling a `streams_*` write tool, and the chat has streams, the `onAgentStop` hook asks it once to update the right stream or reply "no stream change". Reading files and other commands never count as work. Hooks need a running process, so the declarations live in `declarations.json` rather than an `extension.json` activation manifest, and Streams starts with every chat.
 - **Honest timestamps.** `updatedAt` only moves on a real change. A no-op update writes nothing.
 - **Out-of-order reports.** If an update carries an `observedAt` older than the topic's latest evidence, it is rejected as `stale_report`, so a late message can't roll back newer understanding. Omitting `observedAt` allows a deliberate correction.
 - **Persist, then render.** A mutation only succeeds after it is on disk; the panel renders that saved state, pushed over Server-Sent Events.
@@ -70,12 +71,12 @@ Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
 
 Checked against the Copilot app's bundled SDK docs and in a live app session:
 
-- Canvases and tools are declared in `extension.json` and registered with `joinSession` from `@microsoft/copilot-sdk/extension`. The canvas icon must be a PNG.
+- Canvases and tools are declared in `declarations.json` and registered with `joinSession` from `@microsoft/copilot-sdk/extension`. The canvas icon must be a PNG.
 - The panel is a loopback HTTP page with no privileged bridge to the app; it talks only to its own server. Because any local web page can reach a loopback port, the panel's write endpoints only accept JSON requests from the panel's own origin carrying a secret token issued to that page. Sample panels are read-only.
-- After `extensions_reload` with a changed `extension.json`, the first call to a tool whose description changed can fail with "did not register its advertised contribution … with matching metadata". The app appears to compare against its cached copy of the old manifest. Nothing is saved by the failed call, and retrying (or starting a new session) works.
+- After `extensions_reload` with changed tool declarations, the first call to a tool whose description changed can fail with "did not register its advertised contribution … with matching metadata". The app appears to compare against its cached copy of the old manifest. Nothing is saved by the failed call, and retrying (or starting a new session) works.
 - Tool calls receive the calling session's ID, which is how state stays isolated per conversation.
 - **Updates happen only when the orchestrator processes new information and calls a tool.** Child reports reach the panel when the root receives them, not continuously. Each card shows its last update time rather than implying live progress.
-- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams` and `~/.copilot/skills/streams-seed`) alongside the extension, since extensions that start on demand can't contribute skills.
+- The companion skill is installed as a user-scope skill (`~/.copilot/skills/streams` and `~/.copilot/skills/streams-seed`) alongside the extension, since extensions can't contribute skills.
 
 Verified live: a root session with three concurrent child reviews, whose out-of-order reports updated their cards in place.
 
@@ -87,11 +88,12 @@ npm test   # deterministic store tests with fixture data
 
 ```
 extension/            the Copilot extension (installed to ~/.copilot/extensions/streams)
-  extension.json      canvas and tool declarations
+  declarations.json   canvas and tool declarations
   extension.mjs       host wiring
   src/store.mjs       portable domain store
   src/host.mjs        Copilot storage adapter
   src/server.mjs      loopback panel server
+  src/nudge.mjs       reminds the agent when it forgets to update a stream
   ui/                 panel HTML, CSS, JS, WebGL currents and brand assets
   fixtures/           sample topics (never shown as live)
 skills/streams/       companion skill for the orchestrator
