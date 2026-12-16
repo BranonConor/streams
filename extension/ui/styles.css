@@ -23,6 +23,7 @@
   --s-border: var(--border-color-default, #2e4645);
   --s-card: color-mix(in srgb, var(--streams-deepwater) 55%, var(--s-ground));
   --s-accent: var(--streams-foam);
+  --s-focus: var(--color-focus-outline, var(--streams-foam));
   --status-bar-color: var(--background-color-default, var(--streams-deepwater));
   --streams-status-pending-fg: #d3d9d5;
   --streams-status-pending-bg: #2b3634;
@@ -44,6 +45,7 @@
     --s-border: #2e4645;
     --s-card: #1a3433;
     --s-accent: var(--streams-foam);
+    --s-focus: var(--streams-foam);
     --status-bar-color: var(--streams-deepwater);
     --streams-status-pending-fg: #d3d9d5;
     --streams-status-pending-bg: #2b3634;
@@ -59,6 +61,18 @@
 }
 
 * { box-sizing: border-box; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 html, body { margin: 0; }
 
@@ -108,6 +122,8 @@ body {
   background: var(--streams-status-pending-bg);
   color: var(--streams-status-pending-fg);
 }
+/* Live regions stay in the DOM so screen readers hear their text change. */
+.banner:empty { display: none; }
 .banner--warn {
   background: var(--streams-status-needs-input-bg);
   color: var(--streams-status-needs-input-fg);
@@ -206,7 +222,10 @@ main { flex: 1; }
   font-size: 13px;
   border-radius: 4px;
 }
-.topics--archived .topic { opacity: 0.8; }
+/* Dim archived cards through text color, not opacity, so status badges keep
+   their contrast. */
+.topics--archived .topic__title,
+.topics--archived .topic__summary { color: var(--s-muted); }
 
 :focus-visible {
   outline: 2px solid var(--s-focus);
