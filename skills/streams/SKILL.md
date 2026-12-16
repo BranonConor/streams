@@ -59,7 +59,7 @@ Call `streams_update_topic` on the relevant stream after anything that changes t
 **Bracket every iteration with two updates.** The chip is the first thing the user reads, so it must match what you are doing right now:
 
 1. **When you start** work on a request, before your first substantial step: set the stream to `in_progress` with a summary of what you're doing and a note such as "Started: scrollable history". Do this even if the stream is `completed` from the last round.
-2. **When you finish**, after verifying: set it to `completed` (or `needs_input`, `blocked`) with a summary of the outcome and a note such as "Shipped 3ff6d9f, 23 tests pass".
+2. **When you finish**, after verifying: set it to `completed` (or `needs_input` or `blocked`; see [Completed or needs input?](#completed-or-needs-input)) with a summary of the outcome and a note such as "Shipped 3ff6d9f, 23 tests pass".
 
 Never leave a stream `completed` while you are working on it, and never jump straight from one `completed` to the next without the `in_progress` step in between. If you ask the user a question mid-work, set `needs_input` and state the question.
 
@@ -71,13 +71,23 @@ When the user asks about a stream mid-work, answer normally in chat, then update
 |---|---|
 | `pending` | Identified, but meaningful work hasn't started. |
 | `in_progress` | Evidence shows it is being explored or worked on. |
-| `needs_input` | A specific human decision is required. Put the question in the summary. |
+| `needs_input` | Work can't move forward until the user answers a question or takes an action. Put the ask in the summary. Waiting for a review is not this. |
 | `blocked` | A dependency, failure or missing prerequisite stops progress. Say what. |
 | `completed` | Observed results satisfy the topic's current objective. |
 
 - A child session ending is not proof of completion. Mark `completed` only on verified results; otherwise say what is unverified.
 - Statuses can move in either direction as evidence changes.
 - A conversation topic with no child session can still be in progress, need input or be completed.
+
+### Completed or needs input?
+
+Ask one question: **can this work move forward without the user?** If you delivered what was asked and verified it, the answer is yes, so mark it `completed`. Use `needs_input` only when you are stuck until the user answers a question or does something only they can do.
+
+- **Don't wait for sign-off.** Finishing a round and hoping for feedback is `completed`, not `needs_input`. Never make the user say "LGTM" just to move a chip. If they have more feedback, that reopens the stream.
+- **`needs_input` means you asked something.** Your reply ends with a real question or choice (for example "Option A or B?"), or the goal can't be reached until the user does something only they can do, like an approval, a sign-in or a secret. Put that ask in the summary.
+- **Optional follow-ups don't count.** A suggestion like "you may also want to…" or a reminder about a small step the user can do whenever they like (such as uploading an image in settings) is not blocking. Mark it `completed` and mention it in the summary.
+- **Read the user's next message as the answer.** Praise, moving on to another topic, or building on what you delivered all mean the last round landed. Mark it `completed` if it isn't already. New feedback on the same work means a new iteration, so set it to `in_progress`.
+- **If a stream was waiting on the user and they answer, move it on.** Set it to `in_progress` when you act on the answer, or `completed` if the answer closes it.
 
 ## Out-of-order and late reports
 
