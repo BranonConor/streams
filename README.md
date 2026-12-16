@@ -40,6 +40,16 @@ You never have to say "looks good" just to move a card along. Copilot asks itsel
 - **Nice-to-haves don't count.** A tip like "you could also add a profile picture" won't hold a card at Needs input. It's marked Completed with the tip written on the card.
 - **Copilot reads your next message.** If you say thanks, move on to something else, or build on what it made, Copilot takes that as a sign you're happy. A card that was only waiting for your okay becomes Completed, as long as the work was actually checked.
 
+## See it in action
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/live.gif" alt="Cards update on their own as Copilot works. A new card is suggested and approved, then its history is opened." width="100%"><br><b>Cards keep themselves up to date.</b> As Copilot works, statuses change on their own. When it spots new work, it suggests a card, and you approve it.</td>
+<td width="33%" valign="top"><img src="docs/images/seed.gif" alt="An empty panel. Seed from this conversation is clicked, a flowing animation plays, then three suggested cards appear and are approved together." width="100%"><br><b>Start from a busy chat.</b> Click <b>Seed from this conversation</b> and Copilot suggests cards for the work that's still going. Approve them all at once.</td>
+<td width="33%" valign="top"><img src="docs/images/manage.gif" alt="A card is renamed from its menu, another is archived, then the Archived tab is opened." width="100%"><br><b>Tidy up anytime.</b> Use the <b>•••</b> menu on any card to rename, archive or delete it. Archived cards wait in their own tab.</td>
+</tr>
+</table>
+
 ## Install
 
 **You need:** the GitHub Copilot app on a Mac or Linux computer. Windows hasn't been tested yet.
