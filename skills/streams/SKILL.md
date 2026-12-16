@@ -4,7 +4,7 @@ description: >-
   Curate the Streams side panel while orchestrating concurrent work. Use in a
   top-level orchestrator session when the user opens Streams, asks to track
   topics or workstreams, or delegates parallel work to child sessions. Teaches
-  when to create, update and archive topics with the streams_* tools so the
+  when to propose, update and archive topics with the streams_* tools so the
   panel stays an accurate, calm view of what is happening.
 ---
 
@@ -19,7 +19,7 @@ Streams is a derived, read-only view of the subjects this conversation is tracki
 
 ## Streams are long-lived lines of work
 
-A stream is a broad line of work that lasts the whole conversation, not a single task or iteration. Most conversations need only **two to four** streams, for example "Build" and "Testing" for a feature, plus a stream for a separate discussion if one comes up. Default to updating an existing stream. Treat creating a new one as the exception.
+A stream is a broad line of work that lasts the whole conversation, not a single task or iteration. Most conversations need only **two to four** streams, for example "Build" and "Testing" for a feature, plus a stream for a separate discussion if one comes up. Default to updating an existing stream. Treat proposing a new one as the exception.
 
 **Group iterations into one stream.** Each of these continues the stream it belongs to. None of them is a new stream:
 
@@ -31,13 +31,19 @@ A stream is a broad line of work that lasts the whole conversation, not a single
 
 For example, "build the feature", "review it", "fix the findings", "revert the other branch" and "push the fixes" are five iterations of one **Build** stream. "Run it for real" and later "retest after the fixes" are two iterations of one **Testing** stream.
 
-**Reopen instead of recreating.** When work resumes on a completed stream, set it back to `in_progress` and update its summary. Don't create "Build (round 2)".
+**Reopen instead of recreating.** When work resumes on a completed stream, set it back to `in_progress` and update its summary. Don't propose "Build (round 2)".
 
-**Before creating, ask: is this a separate line of work the user will want to follow in parallel, for most of the conversation?** Create a stream only if the answer is clearly yes. When unsure, update the closest existing stream. If several child sessions work on parts of the same line of work, they share one stream; list all their `sessionIds`.
+**You propose; the person decides.** You can't create a stream directly. When the work has clearly moved to a separate line of work, or the person asks for something genuinely new, call `streams_propose_topic` with a `reason` that says in one sentence why this isn't part of an existing stream. The proposal appears on the Streams panel with Approve and Decline buttons.
 
-- Always call `streams_list_topics` first. A `duplicate_topic` error returns the existing stream; use its `id`.
+- Mention it briefly in chat: "I've proposed a new **Pricing** stream on the panel." Don't wait for the answer; keep working, and record progress in the closest existing stream meanwhile.
+- Before your next update, call `streams_list_topics` to see what they decided. An approved proposal no longer has `proposed: true` and is a normal stream. A declined one is archived with `declined: true` (visible with `includeArchived`); fold that work into an existing stream and don't propose it again unless they ask.
+- You may update a pending proposal's summary as the work takes shape, but don't propose a second stream while one is still waiting.
+- Ask first: is this a separate line of work the person will want to follow in parallel, for most of the conversation? Propose only if the answer is clearly yes. When unsure, update the closest existing stream. If several child sessions work on parts of the same line of work, they share one stream; list all their `sessionIds`.
+
+- Always call `streams_list_topics` first. A `duplicate_topic` error (also raised for a pending proposal) returns the existing stream; use its `id`.
 - Titles name the line of work and stay stable: "Build", "Testing", "Pricing discussion". Never name an iteration: not "Fix review findings" or "Revert main".
 - If you notice you've split one line of work across several streams, consolidate: update the stream you keep so it covers the others, then archive the rest.
+- The person can also rename, archive, restore or delete streams from the panel. Treat what you find in `streams_list_topics` as their decision; don't recreate a stream they deleted or rename one back.
 - Link `sessionIds` only when you actually have the child session IDs.
 
 ## Updating a stream as work iterates
@@ -49,7 +55,7 @@ Call `streams_update_topic` on the relevant stream after anything that changes t
 - **note**: add one short line per iteration for the stream's history, e.g. "Review found 5 store issues" or "Fixes pushed (ac32d92), 15/15 tests". The card keeps the newest 20 notes in a collapsed history.
 - Patch only the streams that changed. If nothing meaningful changed, don't call the tool.
 
-When the user asks about a stream mid-work, answer normally in chat, then update that stream only if the answer changed its state. Don't create a new card for the question.
+When the user asks about a stream mid-work, answer normally in chat, then update that stream only if the answer changed its state. Don't propose a new card for the question.
 
 ## Status means the work, not the session
 

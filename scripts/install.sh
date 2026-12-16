@@ -9,13 +9,22 @@ mode="copy"
 [[ "${1:-}" == "--link" ]] && mode="link"
 
 install_dir() {
-  local source="$1" target="$2"
+  local source="$1" target="$2" saved=""
   mkdir -p "$(dirname "$target")"
+  # Keep saved settings (artifacts/) across reinstalls.
+  if [[ -d "$target/artifacts" && ! -L "$target" ]]; then
+    saved="$(mktemp -d)"
+    mv "$target/artifacts" "$saved/"
+  fi
   rm -rf "$target"
   if [[ "$mode" == "link" ]]; then
     ln -s "$source" "$target"
   else
     cp -R "$source" "$target"
+  fi
+  if [[ -n "$saved" ]]; then
+    [[ "$mode" == "link" ]] || mv "$saved/artifacts" "$target/"
+    rm -rf "$saved"
   fi
   echo "Installed $target ($mode)"
 }

@@ -8,9 +8,10 @@ import { readFile } from "node:fs/promises";
 import { createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 
 import manifest from "./extension.json" with { type: "json" };
-import { storeFor } from "./src/host.mjs";
+import { preferencesStore, storeFor } from "./src/host.mjs";
 import { startViewServer } from "./src/server.mjs";
 
+const preferences = preferencesStore();
 const panels = new Map(); // instanceId → { sessionId, sample, view }
 let session;
 
@@ -56,19 +57,22 @@ const toolHandlers = {
     streams_list_topics: tool(async (store, { includeArchived }) => ({
         topics: await store.list({ includeArchived: includeArchived === true }),
     })),
-    // Echo the other active streams so the agent notices when it should
-    // have continued one of them instead.
-    streams_create_topic: tool(async (store, args) => {
-        const result = await store.create(args);
+    // New streams are only proposals; the person approves them on the panel.
+    // Echoing the other streams helps the agent notice when it should have
+    // continued one of them instead.
+    streams_propose_topic: tool(async (store, args) => {
+        const result = await store.propose(args);
         const others = (await store.list())
             .filter((topic) => topic.id !== result.topic.id)
-            .map(({ id, title, status }) => ({ id, title, status }));
-        if (others.length === 0) return result;
+            .map(({ id, title, status, proposed }) => ({ id, title, status, ...(proposed ? { proposed } : {}) }));
         return {
             ...result,
-            otherStreams: others,
+            awaitingApproval: true,
+            ...(others.length ? { otherStreams: others } : {}),
             reminder:
-                "If this work continues one of these streams, archive the new topic and update that stream instead.",
+                "Proposed, not yet approved. Tell the person it's waiting on the Streams panel. " +
+                "Check streams_list_topics later to see whether they approved or declined it. " +
+                "If this work continues one of the other streams, update that stream instead.",
         };
     }),
     streams_update_topic: tool((store, args) => store.update(args)),
@@ -81,9 +85,29 @@ async function sampleSource() {
     return { sample: true, load: async () => state };
 }
 
+// Things the person can do from the panel. Agents have no tool for these,
+// so only a human can approve a proposal or delete a stream.
+const panelActions = {
+    approve: (store, input) => store.approve(input),
+    decline: (store, input) => store.decline(input),
+    rename: (store, input) => store.update({ id: input.id, title: input.title, note: "Renamed by you" }),
+    archive: (store, input) => store.archive(input),
+    restore: (store, input) => store.restore(input),
+    delete: (store, input) => store.remove(input),
+};
+
 function sessionSource(ctxSession, sessionId) {
     const store = storeFor(ctxSession, sessionId);
-    return { sample: false, load: () => store.state(), subscribe: (fn) => store.subscribe(fn) };
+    return {
+        sample: false,
+        load: () => store.state(),
+        subscribe: (fn) => store.subscribe(fn),
+        act: async (action, input) => {
+            const run = Object.hasOwn(panelActions, action) ? panelActions[action] : undefined;
+            if (!run) throw Object.assign(new Error(`Unknown action "${action}".`), { code: "unknown_action" });
+            return run(store, input);
+        },
+    };
 }
 
 const [declaration] = manifest.canvases;
@@ -112,7 +136,7 @@ session = await joinSession({
                         await existing.view.close();
                     }
                     const source = sample ? await sampleSource() : sessionSource(ctx.session, ctx.sessionId);
-                    const view = await startViewServer(source);
+                    const view = await startViewServer({ ...source, preferences });
                     panels.set(ctx.instanceId, { sessionId: ctx.sessionId, sample, view });
                     return { title: "Streams", url: view.url, ...(sample ? { status: "Sample data" } : {}) };
                 },

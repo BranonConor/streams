@@ -1,20 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-pref="__STREAMS_THEME__">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="streams-token" content="__STREAMS_TOKEN__" />
     <title>Streams</title>
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <canvas class="currents" id="currents" aria-hidden="true"></canvas>
+
     <header class="masthead">
       <h1 class="brand">
         <span class="visually-hidden">Streams</span>
         <img class="lockup lockup--light" src="/lockup-light.svg" alt="" width="140" height="36" />
         <img class="lockup lockup--dark" src="/lockup-dark.svg" alt="" width="140" height="36" />
       </h1>
-      <p class="count" id="count" aria-live="polite"></p>
+      <div class="masthead__end">
+        <p class="count" id="count" aria-live="polite"></p>
+        <div class="popover-anchor">
+          <button class="icon-button" id="settings-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settings" aria-label="Display settings">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.6" fill="var(--s-ground)" stroke="currentColor" stroke-width="1.4"/><circle cx="10.5" cy="8" r="1.6" fill="var(--s-ground)" stroke="currentColor" stroke-width="1.4"/><circle cx="6.5" cy="11.5" r="1.6" fill="var(--s-ground)" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button>
+          <div class="popover settings" id="settings" hidden>
+            <fieldset class="settings__group">
+              <legend>Theme</legend>
+              <div class="segmented">
+                <label><input type="radio" name="theme" value="system" /> <span>System</span></label>
+                <label><input type="radio" name="theme" value="light" /> <span>Light</span></label>
+                <label><input type="radio" name="theme" value="dark" /> <span>Dark</span></label>
+              </div>
+            </fieldset>
+            <label class="settings__toggle"><input type="checkbox" id="currents-toggle" /> Flowing currents</label>
+          </div>
+        </div>
+      </div>
     </header>
 
     <p class="banner" id="sample-banner" hidden>Sample data. Not live activity.</p>
@@ -22,14 +43,19 @@
     <p class="banner banner--warn" id="error" role="alert"></p>
     <p class="visually-hidden" id="announcer" aria-live="polite"></p>
 
-    <main>
-      <ol class="topics" id="topics" role="list" aria-label="Topics"></ol>
+    <main tabindex="-1">
+      <section class="proposals" id="proposals" aria-labelledby="proposals-label" hidden>
+        <p class="section-label" id="proposals-label">Awaiting your approval</p>
+        <ol class="topics" id="proposal-topics" role="list"></ol>
+      </section>
 
-      <p class="empty" id="empty" hidden>Topics will appear as this conversation develops.</p>
+      <ol class="topics" id="topics" role="list" aria-label="Streams"></ol>
+
+      <p class="empty" id="empty" hidden>Streams will appear as this conversation develops.</p>
 
       <details class="archived" id="archived" hidden>
         <summary id="archived-label">Archived</summary>
-        <ol class="topics topics--archived" id="archived-topics" role="list" aria-label="Archived topics"></ol>
+        <ol class="topics topics--archived" id="archived-topics" role="list" aria-label="Archived streams"></ol>
       </details>
     </main>
 
@@ -38,6 +64,18 @@
       <p class="attribution">A HappyMachines experiment</p>
     </footer>
 
+    <script>
+      // Resolve the theme before first paint so the panel never flashes.
+      (function () {
+        var root = document.documentElement;
+        var pref = root.dataset.themePref;
+        if (pref !== "light" && pref !== "dark") pref = "system";
+        var host = root.getAttribute("data-color-mode");
+        var dark = pref === "dark" || (pref === "system" && (host === "dark" || (host !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)));
+        root.dataset.theme = dark ? "dark" : "light";
+        if (pref !== "system") root.dataset.themeForced = pref;
+      })();
+    </script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

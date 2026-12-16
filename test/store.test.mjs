@@ -248,3 +248,45 @@ test("a repeated note is a no-op and history is capped", async () => {
     assert.equal(saved.log.at(-1).note, "Run 29");
     await rejects(store.update({ id: topic.id, note: " " }), "invalid_input");
 });
+
+test("a proposed stream only becomes real when the person approves it", async () => {
+    const { store } = await freshStore();
+    const { topic } = await store.propose({ title: "Testing", summary: "Run it for real.", reason: "You asked to test it live." });
+    assert.equal(topic.proposed, true);
+    assert.equal(topic.reason, "You asked to test it live.");
+    // A pending proposal still blocks a duplicate, so the agent can't re-propose it.
+    await rejects(store.propose({ title: "testing", summary: "Again." }), "duplicate_topic");
+
+    const { topic: approved } = await store.approve({ id: topic.id });
+    assert.equal(approved.proposed, undefined);
+    assert.equal(approved.log.at(-1).note, "Approved by you");
+    await rejects(store.approve({ id: topic.id }), "not_proposed");
+});
+
+test("a declined proposal is archived and marked so the agent can see the answer", async () => {
+    const { store } = await freshStore();
+    const { topic } = await store.propose({ title: "Docs", summary: "Write docs." });
+    const { topic: declined } = await store.decline({ id: topic.id });
+    assert.equal(declined.archived, true);
+    assert.equal(declined.declined, true);
+    assert.equal(declined.proposed, undefined);
+    assert.deepEqual(await store.list(), []);
+
+    const { topic: restored } = await store.restore({ id: topic.id });
+    assert.equal(restored.archived, undefined);
+    assert.equal(restored.declined, undefined);
+    assert.equal((await store.restore({ id: topic.id })).changed, false);
+});
+
+test("restore refuses to create a duplicate and remove deletes outright", async () => {
+    const { store, filePath } = await freshStore();
+    const { topic: first } = await store.create({ title: "Build", summary: "v1" });
+    await store.archive({ id: first.id });
+    await store.create({ title: "Build", summary: "v2" });
+    await rejects(store.restore({ id: first.id }), "duplicate_topic");
+
+    await store.remove({ id: first.id });
+    const saved = JSON.parse(await readFile(filePath, "utf8"));
+    assert.deepEqual(saved.topics.map((t) => t.id), ["build-2"]);
+    await rejects(store.remove({ id: first.id }), "unknown_topic");
+});

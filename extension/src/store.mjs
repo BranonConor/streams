@@ -17,6 +17,7 @@ export const LIMITS = {
     sessionId: 200,
     topics: 200,
     note: 200,
+    reason: 300,
     log: 20,
 };
 
@@ -113,6 +114,9 @@ function isValidTopic(topic) {
         isTime(topic.updatedAt) &&
         (topic.observedAt === undefined || isTime(topic.observedAt)) &&
         (topic.archived === undefined || typeof topic.archived === "boolean") &&
+        (topic.proposed === undefined || typeof topic.proposed === "boolean") &&
+        (topic.declined === undefined || typeof topic.declined === "boolean") &&
+        (topic.reason === undefined || isText(topic.reason)) &&
         (topic.log === undefined || (Array.isArray(topic.log) && topic.log.every(isValidEntry)))
     );
 }
@@ -227,7 +231,27 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
         return `${base}-${n}`;
     }
 
-    return {
+    function withEntry(topic, at, note) {
+        return { ...topic, log: [...(topic.log ?? []), { at, status: topic.status, note }].slice(-LIMITS.log) };
+    }
+
+    // Apply one change to one topic under the file queue. Returning undefined
+    // from change means "nothing to do", which writes nothing.
+    function mutateTopic(id, change) {
+        return serialized(async () => {
+            const current = await load();
+            const topic = findTopic(current, id);
+            const next = change(topic, timestamp(), current);
+            if (!next) return { changed: false, topic: structuredClone(topic) };
+            await persist({
+                ...current,
+                topics: current.topics.map((item) => (item.id === topic.id ? next : item)),
+            });
+            return { changed: true, topic: structuredClone(next) };
+        });
+    }
+
+    const api = {
         sessionId,
         filePath,
 
@@ -242,7 +266,7 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
             return snapshot();
         },
 
-        create(input = {}) {
+        create(input = {}, { proposed = false } = {}) {
             return serialized(async () => {
                 const current = await load();
                 const title = cleanText(input.title, "title", LIMITS.title);
@@ -252,6 +276,8 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                 const observedAt =
                     input.observedAt === undefined ? undefined : cleanTimestamp(input.observedAt, "observedAt");
                 const note = input.note === undefined ? undefined : cleanText(input.note, "note", LIMITS.note);
+                const reason =
+                    input.reason === undefined ? undefined : cleanText(input.reason, "reason", LIMITS.reason);
 
                 const key = normalizeTitle(title);
                 const existing = current.topics.find(
@@ -280,6 +306,8 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                 };
                 if (observedAt) topic.observedAt = observedAt;
                 if (note) topic.log = [{ at, status, note }];
+                if (proposed) topic.proposed = true;
+                if (reason) topic.reason = reason;
 
                 await persist({ ...current, topics: [...current.topics, topic] });
                 return { changed: true, topic: structuredClone(topic) };
@@ -384,10 +412,67 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
             });
         },
 
+        /**
+         * Agent-facing: suggest a new stream. It shows on the panel as a
+         * proposal and only becomes a real stream once the person approves it.
+         */
+        propose(input = {}) {
+            return api.create(input, { proposed: true });
+        },
+
+        /** Person-facing: accept a proposal so it becomes a real stream. */
+        approve(input = {}) {
+            return mutateTopic(input.id, (topic, at) => {
+                if (!topic.proposed) fail("not_proposed", `"${topic.title}" is not awaiting approval.`);
+                const next = { ...topic, updatedAt: at };
+                delete next.proposed;
+                return withEntry(next, at, "Approved by you");
+            });
+        },
+
+        /** Person-facing: turn a proposal down. It is kept, archived, so the agent can see the answer. */
+        decline(input = {}) {
+            return mutateTopic(input.id, (topic, at) => {
+                if (!topic.proposed) fail("not_proposed", `"${topic.title}" is not awaiting approval.`);
+                const next = { ...topic, archived: true, declined: true, updatedAt: at };
+                delete next.proposed;
+                return withEntry(next, at, "Declined by you");
+            });
+        },
+
+        /** Person-facing: bring an archived or declined stream back to the active view. */
+        restore(input = {}) {
+            return mutateTopic(input.id, (topic, at, current) => {
+                if (!topic.archived) return undefined;
+                const clash = current.topics.find(
+                    (other) =>
+                        other.id !== topic.id &&
+                        !other.archived &&
+                        normalizeTitle(other.title) === normalizeTitle(topic.title),
+                );
+                if (clash) fail("duplicate_topic", `An active stream is already titled "${clash.title}".`);
+                const next = { ...topic, updatedAt: at };
+                delete next.archived;
+                delete next.declined;
+                return withEntry(next, at, "Restored by you");
+            });
+        },
+
+        /** Person-facing: remove a stream entirely. Unlike archive, this keeps no history. */
+        remove(input = {}) {
+            return serialized(async () => {
+                const current = await load();
+                const topic = findTopic(current, input.id);
+                await persist({ ...current, topics: current.topics.filter((item) => item.id !== topic.id) });
+                return { changed: true, removed: structuredClone(topic) };
+            });
+        },
+
         /** Subscribe to persisted state. Returns an unsubscribe function. */
         subscribe(listener) {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
     };
+    return api;
 }

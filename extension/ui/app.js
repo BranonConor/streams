@@ -1,5 +1,8 @@
-// Streams panel renderer. Read-only: renders persisted state in stable order
-// and patches cards in place so nothing jumps while the user is reading.
+// Streams panel renderer. Renders persisted state in stable order and patches
+// cards in place so nothing jumps while the person is reading. The person's
+// own actions (approve, rename, archive, delete) go to this panel's server.
+
+import { startCurrents } from "/currents.js";
 
 const STATUS_LABELS = {
     pending: "Pending",
@@ -9,9 +12,24 @@ const STATUS_LABELS = {
     completed: "Completed",
 };
 
+// Small line icons that sit beside, never replace, the status text.
+const ICON_PATHS = {
+    pending: '<circle cx="6" cy="6" r="4.25" stroke-dasharray="2.2 1.9"/>',
+    in_progress: '<circle cx="6" cy="6" r="4.25"/><path d="M6 1.75a4.25 4.25 0 0 1 0 8.5z" fill="currentColor" stroke="none"/>',
+    needs_input: '<circle cx="6" cy="6" r="4.25"/><path d="M6 3.6v2.9"/><circle cx="6" cy="8.35" r=".55" fill="currentColor" stroke="none"/>',
+    blocked: '<circle cx="6" cy="6" r="4.25"/><path d="M3.2 8.8l5.6-5.6"/>',
+    completed: '<circle cx="6" cy="6" r="4.25"/><path d="M4 6.2l1.4 1.4 2.7-2.8"/>',
+    // The brand's converging currents, for streams that don't exist yet.
+    proposed: '<path d="M1.5 3c3.5 0 3.5 3 9 3M1.5 6h9M1.5 9c3.5 0 3.5-3 9-3"/>',
+};
+
 const $ = (id) => document.getElementById(id);
+const token = document.querySelector('meta[name="streams-token"]').content;
 const cards = new Map(); // topic id → { element, signature, status }
-let lastState;
+let lastPayload;
+let readOnly = true;
+let currents;
+let preferences = { theme: document.documentElement.dataset.themePref ?? "system", currents: true };
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -42,9 +60,191 @@ function el(tag, className, text) {
     return node;
 }
 
+function icon(name) {
+    const span = el("span", "status__icon");
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML =
+        `<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" ` +
+        `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
+    return span;
+}
+
+function statusChip(topic) {
+    const key = topic.proposed ? "proposed" : topic.status;
+    const chip = el("span", `status status--${key}`);
+    chip.append(icon(key), el("span", "", topic.proposed ? "Proposed" : (STATUS_LABELS[topic.status] ?? topic.status)));
+    return chip;
+}
+
+// ---------------------------------------------------------------------------
+// Talking to the panel server
+
+async function post(path, body) {
+    const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Streams-Token": token },
+        body: JSON.stringify(body),
+    });
+    const result = await response.json().catch(() => ({ ok: false, error: { message: "No response." } }));
+    if (!result.ok) throw new Error(result.error?.message ?? "Request failed.");
+    return result;
+}
+
+async function act(action, input, description) {
+    focusAfterRender = input.id;
+    try {
+        await post("/actions", { action, ...input });
+        $("announcer").textContent = description;
+        $("error").textContent = "";
+    } catch (error) {
+        $("error").textContent = `Couldn't ${action} the stream: ${error.message}`;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Card menu: rename, archive or restore, delete
+
+let openMenu;
+
+function closeMenu({ focus = true } = {}) {
+    if (!openMenu) return;
+    const { menu, button, card } = openMenu;
+    openMenu = undefined;
+    menu.remove();
+    button.setAttribute("aria-expanded", "false");
+    delete card.dataset.busy;
+    if (focus) button.focus();
+    flushPendingRender();
+}
+
+function menuItem(label, onSelect, className = "") {
+    const item = el("button", `menu__item ${className}`.trim(), label);
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.addEventListener("click", onSelect);
+    return item;
+}
+
+function showMenu(topic, button, card) {
+    if (openMenu?.button === button) {
+        closeMenu();
+        return;
+    }
+    closeMenu({ focus: false });
+    const menu = el("div", "popover menu");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", `${topic.title} actions`);
+
+    const fill = (items) => {
+        menu.replaceChildren(...items);
+        menu.querySelector("button")?.focus();
+    };
+    const confirmDelete = () => {
+        const prompt = el("p", "menu__prompt", "Delete this stream and its history?");
+        fill([
+            prompt,
+            menuItem("Delete", () => {
+                closeMenu({ focus: false });
+                act("delete", { id: topic.id }, `${topic.title} deleted`);
+            }, "menu__item--danger"),
+            menuItem("Cancel", () => closeMenu()),
+        ]);
+    };
+
+    const items = [];
+    if (!topic.archived) items.push(menuItem("Rename", () => {
+        closeMenu({ focus: false });
+        startRename(topic, card);
+    }));
+    if (topic.archived) {
+        items.push(menuItem("Restore", () => {
+            closeMenu({ focus: false });
+            act("restore", { id: topic.id }, `${topic.title} restored`);
+        }));
+    } else if (!topic.proposed) {
+        items.push(menuItem("Archive", () => {
+            closeMenu({ focus: false });
+            act("archive", { id: topic.id }, `${topic.title} archived`);
+        }));
+    }
+    items.push(menuItem("Delete…", confirmDelete, "menu__item--danger"));
+
+    button.after(menu);
+    button.setAttribute("aria-expanded", "true");
+    card.dataset.busy = "menu";
+    openMenu = { menu, button, card };
+    fill(items);
+}
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        if (openMenu) closeMenu();
+        else if (!$("settings").hidden) toggleSettings(false);
+        return;
+    }
+    if (!openMenu || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    const items = [...openMenu.menu.querySelectorAll("button")];
+    const index = items.indexOf(document.activeElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    items[(index + step + items.length) % items.length]?.focus();
+    event.preventDefault();
+});
+
+document.addEventListener("pointerdown", (event) => {
+    if (openMenu && !openMenu.menu.contains(event.target) && event.target !== openMenu.button) {
+        closeMenu({ focus: false });
+    }
+    if (!$("settings").hidden && !event.target.closest(".popover-anchor")) toggleSettings(false);
+});
+
+function startRename(topic, card) {
+    const title = card.querySelector(".topic__title");
+    const form = el("form", "rename");
+    const input = el("input", "rename__input");
+    input.value = topic.title;
+    input.maxLength = 80;
+    input.setAttribute("aria-label", "Stream title");
+    form.append(input);
+    title.replaceWith(form);
+    card.dataset.busy = "rename";
+    input.focus();
+    input.select();
+
+    let done = false;
+    const finish = (save) => {
+        if (done) return;
+        done = true;
+        const next = input.value.trim();
+        delete card.dataset.busy;
+        form.replaceWith(title);
+        card.querySelector(".menu-button")?.focus();
+        if (save && next && next !== topic.title) {
+            title.textContent = next;
+            act("rename", { id: topic.id, title: next }, `Renamed to ${next}`);
+        }
+        flushPendingRender();
+    };
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        finish(true);
+    });
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            finish(false);
+        }
+    });
+    input.addEventListener("blur", () => finish(true));
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+
 function buildCard(topic) {
     const item = el("li", "topic");
     item.dataset.id = topic.id;
+    item.dataset.status = topic.status;
+    if (topic.proposed) item.classList.add("topic--proposed");
 
     const article = el("article");
     article.setAttribute("aria-labelledby", `title-${topic.id}`);
@@ -52,16 +252,51 @@ function buildCard(topic) {
     const head = el("div", "topic__head");
     const title = el("h2", "topic__title", topic.title);
     title.id = `title-${topic.id}`;
-    const status = el("span", `status status--${topic.status}`, STATUS_LABELS[topic.status] ?? topic.status);
-    head.append(title, status);
+    const end = el("div", "topic__end");
+    end.append(statusChip(topic));
+    if (!readOnly) {
+        const anchor = el("div", "popover-anchor");
+        const button = el("button", "icon-button menu-button");
+        button.type = "button";
+        button.setAttribute("aria-haspopup", "menu");
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-label", `Actions for ${topic.title}`);
+        button.innerHTML =
+            '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><g fill="currentColor">' +
+            '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></g></svg>';
+        button.addEventListener("click", () => showMenu(topic, button, item));
+        anchor.append(button);
+        end.append(anchor);
+    }
+    head.append(title, end);
+    article.append(head, el("p", "topic__summary", topic.summary));
 
-    const summary = el("p", "topic__summary", topic.summary);
+    if (topic.proposed) {
+        if (topic.reason) {
+            const reason = el("p", "topic__reason");
+            reason.append(el("span", "topic__reason-label", "Why a new stream: "), topic.reason);
+            article.append(reason);
+        }
+        if (!readOnly) {
+            const actions = el("div", "topic__actions");
+            const approve = el("button", "button button--primary", "Approve");
+            approve.type = "button";
+            approve.addEventListener("click", () => act("approve", { id: topic.id }, `${topic.title} approved`));
+            const decline = el("button", "button", "Decline");
+            decline.type = "button";
+            decline.addEventListener("click", () => act("decline", { id: topic.id }, `${topic.title} declined`));
+            actions.append(approve, decline);
+            article.append(actions);
+        }
+    }
 
     const meta = el("p", "topic__meta");
-    const time = el("time", "topic__time", `Updated ${ago(topic.updatedAt)}`);
+    const time = el("time", "topic__time", `${topic.proposed ? "Proposed" : "Updated"} ${ago(topic.updatedAt)}`);
     time.dateTime = topic.updatedAt;
+    time.dataset.prefix = topic.proposed ? "Proposed" : "Updated";
     time.title = absolute.format(new Date(topic.updatedAt));
     meta.append(time);
+    if (topic.declined) meta.append(el("span", "", "Declined"));
     if (topic.sessionIds?.length) {
         const sessions = el("span", "topic__sessions");
         sessions.append(`${topic.sessionIds.length === 1 ? "Session" : "Sessions"} `);
@@ -72,8 +307,7 @@ function buildCard(topic) {
         sessions.title = topic.sessionIds.join("\n");
         meta.append(sessions);
     }
-
-    article.append(head, summary, meta);
+    article.append(meta);
 
     // Newest first: the card shows where the stream is now; history is secondary.
     if (topic.log?.length) {
@@ -85,7 +319,7 @@ function buildCard(topic) {
             const row = el("li");
             const when = el("time", "topic__log-time", absolute.format(new Date(entry.at)));
             when.dateTime = entry.at;
-            const state = el("span", `topic__log-status`, STATUS_LABELS[entry.status] ?? entry.status);
+            const state = el("span", "topic__log-status", STATUS_LABELS[entry.status] ?? entry.status);
             row.append(when, " · ", state);
             if (entry.note) row.append(" · ", el("span", "topic__log-note", entry.note));
             entries.append(row);
@@ -99,19 +333,37 @@ function buildCard(topic) {
 }
 
 const signatureOf = (topic) =>
-    JSON.stringify([topic.title, topic.summary, topic.status, topic.sessionIds, topic.updatedAt, topic.archived, topic.log]);
+    JSON.stringify([
+        topic.title,
+        topic.summary,
+        topic.status,
+        topic.sessionIds,
+        topic.updatedAt,
+        topic.archived,
+        topic.proposed,
+        topic.declined,
+        topic.reason,
+        topic.log,
+        readOnly,
+    ]);
 
 // Append new topics at the end and swap changed cards in place. Existing
-// cards never move, so a late update can't shuffle what the user is reading.
+// cards never move, so a late update can't shuffle what the person is reading.
+// A card the person is renaming or has a menu open on is left alone until
+// they finish.
 function renderList(list, topics, animate, statusChanges) {
     const seen = new Set();
+    let deferred = false;
     for (const topic of topics) {
         seen.add(topic.id);
         const signature = signatureOf(topic);
         const known = cards.get(topic.id);
         if (known && known.signature === signature && known.element.parentElement === list) continue;
+        if (known?.element.dataset.busy) {
+            deferred = true;
+            continue;
+        }
         const card = buildCard(topic);
-        // Keep an expanded history expanded when the card is rebuilt.
         if (known?.element.querySelector(".topic__history")?.open) {
             const history = card.querySelector(".topic__history");
             if (history) history.open = true;
@@ -120,6 +372,7 @@ function renderList(list, topics, animate, statusChanges) {
         if (animate && known && known.status !== topic.status) {
             statusChanges.push(`${topic.title}: ${STATUS_LABELS[topic.status] ?? topic.status}`);
         }
+        if (known?.element.contains(document.activeElement)) focusAfterRender ??= topic.id;
         if (known && known.element.parentElement === list) known.element.replaceWith(card);
         else {
             known?.element.remove();
@@ -127,55 +380,161 @@ function renderList(list, topics, animate, statusChanges) {
         }
         cards.set(topic.id, { element: card, signature, status: topic.status });
     }
-    return seen;
+    return { seen, deferred };
+}
+
+// After the person acts on a card, keep keyboard focus with that card even
+// though the server's update rebuilds it, or moves it to another list.
+let focusAfterRender;
+
+let pendingRender = false;
+function flushPendingRender() {
+    if (pendingRender && lastPayload && !document.querySelector(".topic[data-busy]")) {
+        pendingRender = false;
+        render(lastPayload);
+    }
 }
 
 function render(payload, { animate = true } = {}) {
+    lastPayload = payload;
     $("sample-banner").hidden = !payload.sample;
     const error = $("error");
     if (!payload.ok) {
         error.textContent = `Streams couldn't read this session's topics (${payload.error.code}). Showing nothing rather than stale data.`;
         return;
     }
-    error.textContent = "";
-    lastState = payload.state;
+    readOnly = payload.readOnly !== false;
 
-    const active = payload.state.topics.filter((t) => !t.archived);
-    const archived = payload.state.topics.filter((t) => t.archived);
+    const topics = payload.state.topics;
+    const proposals = topics.filter((t) => t.proposed && !t.archived);
+    const active = topics.filter((t) => !t.proposed && !t.archived);
+    const archived = topics.filter((t) => t.archived);
 
     const statusChanges = [];
-    const seen = new Set([
-        ...renderList($("topics"), active, animate, statusChanges),
-        ...renderList($("archived-topics"), archived, animate, statusChanges),
-    ]);
+    const results = [
+        renderList($("proposal-topics"), proposals, animate, statusChanges),
+        renderList($("topics"), active, animate, statusChanges),
+        renderList($("archived-topics"), archived, animate, statusChanges),
+    ];
+    pendingRender = results.some((r) => r.deferred);
+    const seen = new Set(results.flatMap((r) => [...r.seen]));
     if (statusChanges.length) $("announcer").textContent = statusChanges.join(". ");
     for (const [id, card] of cards) {
-        if (!seen.has(id)) {
+        if (!seen.has(id) && !card.element.dataset.busy) {
             card.element.remove();
             cards.delete(id);
         }
     }
 
-    $("empty").hidden = active.length > 0;
-    $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "topic" : "topics"}` : "";
-    $("archived").hidden = archived.length === 0;
+    $("proposals").hidden = proposals.length === 0;
+    $("empty").hidden = active.length + proposals.length > 0;
+    $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "stream" : "streams"}` : "";
+    const archivedSection = $("archived");
+    // Don't strand keyboard focus inside a section that is about to vanish.
+    if (archived.length === 0 && archivedSection.contains(document.activeElement)) document.querySelector("main").focus();
+    archivedSection.hidden = archived.length === 0;
     $("archived-label").textContent = `Archived (${archived.length})`;
     renderFreshness();
+    currents?.refresh();
+
+    if (focusAfterRender && !document.querySelector(".topic[data-busy]")) {
+        const card = cards.get(focusAfterRender)?.element;
+        const button = card?.querySelector(".menu-button");
+        // A card archived into the collapsed section can't hold focus, so its
+        // section toggle does; a deleted card hands focus back to the list.
+        const collapsed = card?.closest("details:not([open])");
+        const target = collapsed ? collapsed.querySelector("summary") : button;
+        if (target) target.focus();
+        else if (!card) document.querySelector("main").focus();
+        else return;
+        focusAfterRender = undefined;
+    }
 }
 
 function renderFreshness() {
-    if (!lastState) return;
-    const times = lastState.topics.map((t) => t.updatedAt).sort();
-    const latest = times.at(-1);
+    if (!lastPayload?.ok) return;
+    const latest = lastPayload.state.topics.map((t) => t.updatedAt).sort().at(-1);
     $("freshness").textContent = latest
         ? `Last change ${ago(latest)}. Updated when the orchestrator processes new information.`
         : "Updated when the orchestrator processes new information.";
     for (const time of document.querySelectorAll(".topic__time")) {
-        time.textContent = `Updated ${ago(time.dateTime)}`;
+        time.textContent = `${time.dataset.prefix ?? "Updated"} ${ago(time.dateTime)}`;
     }
 }
 
-function connect() {
+// ---------------------------------------------------------------------------
+// Theme and settings
+
+const root = document.documentElement;
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme() {
+    const pref = preferences.theme;
+    const host = root.getAttribute("data-color-mode");
+    const dark =
+        pref === "dark" || (pref === "system" && (host === "dark" || (host !== "light" && darkQuery.matches)));
+    root.dataset.theme = dark ? "dark" : "light";
+    if (pref === "system") delete root.dataset.themeForced;
+    else root.dataset.themeForced = pref;
+    currents?.refresh();
+}
+
+// The app can switch themes while the panel is open.
+new MutationObserver(applyTheme).observe(root, { attributes: true, attributeFilter: ["data-color-mode"] });
+darkQuery.addEventListener("change", applyTheme);
+
+function toggleSettings(open) {
+    const panel = $("settings");
+    const button = $("settings-button");
+    panel.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    if (open) panel.querySelector(`input[value="${preferences.theme}"]`)?.focus();
+    else button.focus();
+}
+
+function syncSettings() {
+    for (const input of document.querySelectorAll('input[name="theme"]')) {
+        input.checked = input.value === preferences.theme;
+    }
+    $("currents-toggle").checked = preferences.currents;
+}
+
+async function savePreferences(patch) {
+    preferences = { ...preferences, ...patch };
+    applyTheme();
+    currents?.setEnabled(preferences.currents);
+    try {
+        preferences = (await post("/preferences", patch)).preferences;
+    } catch (error) {
+        $("error").textContent = `Couldn't save display settings: ${error.message}`;
+    }
+}
+
+$("settings-button").addEventListener("click", () => toggleSettings($("settings").hidden));
+for (const input of document.querySelectorAll('input[name="theme"]')) {
+    input.addEventListener("change", () => input.checked && savePreferences({ theme: input.value }));
+}
+$("currents-toggle").addEventListener("change", (event) => savePreferences({ currents: event.target.checked }));
+
+// ---------------------------------------------------------------------------
+// Start
+
+async function start() {
+    try {
+        preferences = { ...preferences, ...(await (await fetch("/preferences")).json()) };
+    } catch {
+        // Defaults are fine if preferences can't be read.
+    }
+    syncSettings();
+    applyTheme();
+
+    currents = startCurrents($("currents"), {
+        enabled: preferences.currents,
+        isDark: () => root.dataset.theme === "dark",
+        // Only streams that are actively moving carry a current.
+        targets: () => document.querySelectorAll('#topics .topic[data-status="in_progress"], #topics .topic[data-status="needs_input"]'),
+    });
+
     const status = $("connection");
     const source = new EventSource("/events");
     let first = true;
@@ -187,7 +546,7 @@ function connect() {
     source.onerror = () => {
         status.textContent = "Reconnecting. Showing the last saved state, which may be out of date.";
     };
+    setInterval(renderFreshness, 30_000);
 }
 
-connect();
-setInterval(renderFreshness, 30_000);
+start();

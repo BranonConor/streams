@@ -13,9 +13,14 @@
   color-scheme: light;
 }
 
-/* Dark status pairs are separately chosen for contrast on dark grounds.
-   The host sets data-color-mode; the media query covers standalone use. */
-:root[data-color-mode="dark"] {
+/* app.js resolves data-theme from the person's setting: "system" follows the
+   host app (data-color-mode) or the OS. Dark status pairs are separately
+   chosen for contrast on dark grounds. */
+:root {
+  --streams-status-proposed-fg: #23565a;
+  --streams-status-proposed-bg: #e6efec;
+}
+:root[data-theme="dark"] {
   color-scheme: dark;
   --s-ground: var(--background-color-default, var(--streams-deepwater));
   --s-text: var(--text-color-default, var(--streams-mist));
@@ -35,29 +40,32 @@
   --streams-status-blocked-bg: #462720;
   --streams-status-completed-fg: #bfe0c8;
   --streams-status-completed-bg: #1f3b2b;
+  --streams-status-proposed-fg: #c5d9d0;
+  --streams-status-proposed-bg: #1a3433;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode]) {
-    color-scheme: dark;
-    --s-ground: var(--streams-deepwater);
-    --s-text: var(--streams-mist);
-    --s-muted: #b4c2bd;
-    --s-border: #2e4645;
-    --s-card: #1a3433;
-    --s-accent: var(--streams-foam);
-    --s-focus: var(--streams-foam);
-    --status-bar-color: var(--streams-deepwater);
-    --streams-status-pending-fg: #d3d9d5;
-    --streams-status-pending-bg: #2b3634;
-    --streams-status-in-progress-fg: #b3dedc;
-    --streams-status-in-progress-bg: #1d3d3e;
-    --streams-status-needs-input-fg: #f0d397;
-    --streams-status-needs-input-bg: #3e3220;
-    --streams-status-blocked-fg: #f4bcb1;
-    --streams-status-blocked-bg: #462720;
-    --streams-status-completed-fg: #bfe0c8;
-    --streams-status-completed-bg: #1f3b2b;
-  }
+
+/* A theme chosen in Streams settings uses brand colors only, so it can't
+   inherit the host's opposite-mode tokens. */
+:root[data-theme-forced="light"] {
+  color-scheme: light;
+  --s-ground: var(--streams-mist);
+  --s-text: var(--streams-deepwater);
+  --s-muted: #4c5a57;
+  --s-border: var(--streams-riverstone);
+  --s-card: #fbfaf6;
+  --s-accent: var(--streams-current);
+  --s-focus: var(--streams-current);
+  --status-bar-color: var(--streams-mist);
+}
+:root[data-theme-forced="dark"] {
+  --s-ground: var(--streams-deepwater);
+  --s-text: var(--streams-mist);
+  --s-muted: #b4c2bd;
+  --s-border: #2e4645;
+  --s-card: #1a3433;
+  --s-accent: var(--streams-foam);
+  --s-focus: var(--streams-foam);
+  --status-bar-color: var(--streams-deepwater);
 }
 
 * { box-sizing: border-box; }
@@ -100,12 +108,8 @@ body {
 .brand { margin: 0; line-height: 0; }
 .lockup { width: 140px; height: auto; }
 .lockup--dark { display: none; }
-:root[data-color-mode="dark"] .lockup--light { display: none; }
-:root[data-color-mode="dark"] .lockup--dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode]) .lockup--light { display: none; }
-  :root:not([data-color-mode]) .lockup--dark { display: block; }
-}
+:root[data-theme="dark"] .lockup--light { display: none; }
+:root[data-theme="dark"] .lockup--dark { display: block; }
 
 .count {
   margin: 0;
@@ -140,6 +144,7 @@ main { flex: 1; }
 }
 
 .topic {
+  position: relative;
   border: 1px solid var(--s-border);
   border-radius: 10px;
   background: var(--s-card);
@@ -150,7 +155,7 @@ main { flex: 1; }
 .topic__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 10px;
 }
@@ -165,8 +170,10 @@ main { flex: 1; }
 
 .status {
   flex: none;
-  display: inline-block;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 6px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -177,6 +184,12 @@ main { flex: 1; }
 .status--needs_input { color: var(--streams-status-needs-input-fg); background: var(--streams-status-needs-input-bg); }
 .status--blocked { color: var(--streams-status-blocked-fg); background: var(--streams-status-blocked-bg); }
 .status--completed { color: var(--streams-status-completed-fg); background: var(--streams-status-completed-bg); }
+.status--proposed {
+  color: var(--streams-status-proposed-fg);
+  background: var(--streams-status-proposed-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+}
+.status__icon { display: inline-flex; line-height: 0; }
 
 .topic__summary {
   margin: 6px 0 0;
@@ -266,3 +279,190 @@ main { flex: 1; }
 }
 .topic__log-status { font-weight: 600; }
 .topic__log-note { color: var(--s-text); overflow-wrap: anywhere; }
+
+/* --- Flowing currents ------------------------------------------------------
+   Drawn over the cards but never catches clicks; it stays in the card border
+   band, clear of the text padding. */
+.currents {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* --- Masthead controls --------------------------------------------------- */
+.masthead__end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popover-anchor { position: relative; }
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--s-muted);
+  cursor: pointer;
+}
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+  color: var(--s-text);
+  background: color-mix(in srgb, var(--s-text) 8%, transparent);
+}
+
+.popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 3;
+  min-width: 168px;
+  padding: 6px;
+  border: 1px solid var(--s-border);
+  border-radius: 10px;
+  background: var(--s-ground);
+  color: var(--s-text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--streams-deepwater) 18%, transparent);
+}
+
+.settings { padding: 10px 12px 12px; min-width: 200px; }
+.settings__group { margin: 0; padding: 0; border: 0; }
+.settings__group legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 2px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+}
+.segmented label { position: relative; }
+.segmented input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.segmented span {
+  display: block;
+  padding: 3px 6px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 12px;
+}
+.segmented input:checked + span {
+  background: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-border);
+  font-weight: 600;
+}
+.segmented input:focus-visible + span { outline: 2px solid var(--s-focus); outline-offset: 1px; }
+.settings__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.settings__toggle input { accent-color: var(--s-accent); margin: 0; }
+
+/* --- Card actions --------------------------------------------------------- */
+.topic__end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.menu-button { width: 24px; height: 24px; margin-right: -6px; }
+.menu { display: grid; gap: 1px; }
+.menu__item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.menu__item:hover,
+.menu__item:focus-visible { background: color-mix(in srgb, var(--s-text) 8%, transparent); }
+.menu__item--danger { color: var(--streams-status-blocked-fg); }
+.menu__prompt { margin: 4px 10px 6px; font-size: 13px; }
+
+.rename { flex: 1 1 160px; min-width: 0; }
+.rename__input {
+  width: 100%;
+  padding: 2px 6px;
+  margin: -3px 0 -3px -7px;
+  border: 1px solid var(--s-accent);
+  border-radius: 6px;
+  background: var(--s-ground);
+  color: var(--s-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* --- Proposals ------------------------------------------------------------ */
+.proposals { margin-top: 14px; }
+.section-label {
+  margin: 0;
+  color: var(--s-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.proposals .topics { margin-top: 8px; }
+.topic--proposed {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--s-accent) 55%, var(--s-border));
+}
+.topic__reason {
+  margin: 6px 0 0;
+  color: var(--s-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.topic__reason-label { color: var(--s-text); font-weight: 600; }
+.topic__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.button {
+  padding: 4px 12px;
+  border: 1px solid var(--s-border);
+  border-radius: 7px;
+  background: var(--s-ground);
+  color: var(--s-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover { border-color: var(--s-accent); }
+.button--primary {
+  border-color: var(--streams-current);
+  background: var(--streams-current);
+  color: #fff;
+}
+:root[data-theme="dark"] .button--primary {
+  border-color: var(--streams-foam);
+  background: var(--streams-foam);
+  color: var(--streams-deepwater);
+}
+
+main:focus { outline: none; }

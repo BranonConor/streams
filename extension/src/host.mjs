@@ -1,7 +1,8 @@
 // Copilot host adapter: maps the domain store onto this session's storage.
 
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { createTopicStore } from "./store.mjs";
 
@@ -39,4 +40,46 @@ export function storeFor(session, sessionId = session?.sessionId) {
         stores.set(key, store);
     }
     return store;
+}
+
+const THEMES = ["system", "light", "dark"];
+const DEFAULT_PREFERENCES = { theme: "system", currents: true };
+
+/**
+ * Panel look-and-feel preferences, shared by every session for this user.
+ * Each panel opens on a new port, which would reset browser storage, so
+ * they're kept on disk instead.
+ */
+export function preferencesStore() {
+    const filePath = join(copilotHome(), "extensions", "streams", "artifacts", "preferences.json");
+    let cached;
+
+    return {
+        async get() {
+            if (cached) return { ...cached };
+            try {
+                const saved = JSON.parse(await readFile(filePath, "utf8"));
+                cached = { ...DEFAULT_PREFERENCES, ...clean(saved) };
+            } catch {
+                cached = { ...DEFAULT_PREFERENCES };
+            }
+            return { ...cached };
+        },
+        async set(patch) {
+            const next = { ...(await this.get()), ...clean(patch) };
+            await mkdir(dirname(filePath), { recursive: true });
+            const temp = `${filePath}.${process.pid}.tmp`;
+            await writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+            await rename(temp, filePath);
+            cached = next;
+            return { ...next };
+        },
+    };
+}
+
+function clean(input) {
+    const out = {};
+    if (input && THEMES.includes(input.theme)) out.theme = input.theme;
+    if (input && typeof input.currents === "boolean") out.currents = input.currents;
+    return out;
 }
