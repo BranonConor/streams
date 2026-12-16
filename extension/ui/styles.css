@@ -251,7 +251,9 @@ main { flex: 1; }
   font-size: 15px;
 }
 .empty p { margin: 0; }
-.empty .empty__hint { margin-top: 6px; font-size: 13px; }
+.empty .empty__hint { margin: 6px auto 0; max-width: 34ch; font-size: 13px; }
+.empty__seed .button { margin-top: 12px; }
+.empty__seed .button:disabled { cursor: default; opacity: 0.7; border-color: var(--s-border); }
 .section-head {
   display: flex;
   align-items: center;

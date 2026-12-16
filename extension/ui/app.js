@@ -154,6 +154,24 @@ function toggleHistory(event, details, list) {
     }
 }
 
+// Seeding hands off to the agent, which can take a while to read the history.
+// The button stays disabled until proposals arrive (the empty state then hides).
+$("seed").addEventListener("click", async () => {
+    const button = $("seed");
+    button.disabled = true;
+    button.textContent = "Asked Copilot to seed…";
+    $("seed-hint").textContent = "Copilot is reading this conversation. Proposed streams will appear here for you to approve.";
+    try {
+        await post("/actions", { action: "seed" });
+        $("announcer").textContent = "Asked Copilot to seed streams";
+        $("error").textContent = "";
+    } catch (error) {
+        button.disabled = false;
+        button.textContent = "Seed from this conversation";
+        $("error").textContent = `Couldn't ask Copilot to seed: ${error.message}`;
+    }
+});
+
 // Seeding proposes several streams at once; approving them should take one click.
 let pendingProposals = [];
 $("approve-all").addEventListener("click", async () => {
@@ -506,6 +524,7 @@ function render(payload, { animate = true } = {}) {
 
     $("proposals").hidden = proposals.length === 0;
     $("approve-all").hidden = readOnly || proposals.length < 2;
+    $("seed-area").hidden = readOnly;
     pendingProposals = proposals;
     $("empty").hidden = active.length + proposals.length > 0;
     $("count").textContent = active.length ? `${active.length} ${active.length === 1 ? "stream" : "streams"}` : "";

@@ -94,7 +94,28 @@ const panelActions = {
     archive: (store, input) => store.archive(input),
     restore: (store, input) => store.restore(input),
     delete: (store, input) => store.remove(input),
+    seed: (store) => requestSeed(store),
 };
+
+// The panel can't talk to the agent, but this process can. Seeding asks the
+// agent to read the conversation once and propose its ongoing streams. Only an
+// empty panel can ask, and a short cooldown stops double clicks sending twice.
+const SEED_COOLDOWN_MS = 2 * 60 * 1000;
+let lastSeedAt = 0;
+async function requestSeed(store) {
+    const { topics } = await store.state();
+    if (topics.length) {
+        throw Object.assign(new Error("This panel already has streams."), { code: "already_seeded" });
+    }
+    if (Date.now() - lastSeedAt < SEED_COOLDOWN_MS) return { requested: true, pending: true };
+    lastSeedAt = Date.now();
+    await session.send({
+        prompt:
+            "Seed the Streams panel from this conversation using the streams-seed skill. " +
+            "(Sent by the Seed button on the Streams panel.)",
+    });
+    return { requested: true };
+}
 
 function sessionSource(ctxSession, sessionId) {
     const store = storeFor(ctxSession, sessionId);

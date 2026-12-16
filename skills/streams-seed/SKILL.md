@@ -4,7 +4,8 @@ description: >-
   One-time bootstrap of the Streams panel from a conversation's existing
   history. Use when Streams is opened in a session that already has prior
   work but the panel is empty, or when the user asks to seed, backfill or
-  start Streams from what has happened so far. Proposes the ongoing
+  start Streams from what has happened so far, including when the panel's
+  Seed button sends "Seed the Streams panel from this conversation". Proposes the ongoing
   workstreams it finds so the user approves them on the panel.
 ---
 
@@ -13,6 +14,8 @@ description: >-
 When Streams is added to a conversation that already has a long history, the panel starts empty even though real work is underway. Seeding reads that history once and proposes the lines of work that are still ongoing, so the user starts from an accurate picture instead of a blank panel. After seeding, follow the `streams` skill for everything else.
 
 ## When to seed
+
+The empty panel has a **Seed from this conversation** button. Clicking it sends this session a message asking you to seed; treat that as the user's request.
 
 - Call `streams_list_topics` with `includeArchived: true` first.
 - Seed only when it returns **no topics at all** (no active, proposed or archived streams) and the conversation has meaningful prior work. Seeding is one-time: once any stream exists, keep it current with the `streams` skill instead.

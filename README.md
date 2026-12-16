@@ -32,7 +32,7 @@ When one orchestrator talks to you and delegates to several child sessions, the 
   | Archived | Muted, still | None |
 - **Four agent tools**: `streams_list_topics`, `streams_propose_topic`, `streams_update_topic`, `streams_archive_topic`.
 - **A companion skill** (`skills/streams/SKILL.md`) that tells the orchestrator when to create, update and archive topics, and what each status means.
-- **A seed skill** (`skills/streams-seed/SKILL.md`) for a one-time bootstrap: when Streams is opened in a conversation that already has history, the agent proposes the 2-4 ongoing workstreams it finds, and you approve them (one by one or with Approve all).
+- **A seed skill** (`skills/streams-seed/SKILL.md`) for a one-time bootstrap: when Streams is opened in a conversation that already has history, the agent proposes the 2-4 ongoing workstreams it finds, and you approve them (one by one or with Approve all). The empty panel has a **Seed from this conversation** button that asks the agent to do this.
 - **A host-independent store** (`extension/src/store.mjs`) with validation, atomic writes, serialized mutations and session isolation. It has no Copilot dependency.
 
 Statuses: `pending`, `in_progress`, `needs_input`, `blocked`, `completed`.
