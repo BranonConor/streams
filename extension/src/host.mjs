@@ -1,5 +1,6 @@
 // Copilot host adapter: maps the domain store onto this session's storage.
 
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,6 +26,11 @@ function safeSegment(sessionId) {
  */
 export function topicFilePath(sessionId, workspacePath) {
     if (workspacePath) return join(workspacePath, "streams", "topics.json");
+    // The panel can reopen before the session finishes connecting, when the
+    // workspace isn't known yet. Find the session's folder by id so the panel
+    // and the agent always share one file.
+    const sessionFolder = join(copilotHome(), "session-state", safeSegment(sessionId));
+    if (existsSync(sessionFolder)) return join(sessionFolder, "streams", "topics.json");
     return join(copilotHome(), "extensions", "streams", "artifacts", "sessions", safeSegment(sessionId), "topics.json");
 }
 
