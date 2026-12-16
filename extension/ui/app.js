@@ -112,6 +112,48 @@ async function act(action, input, description) {
     }
 }
 
+// History opens like water filling a channel: the log grows to its height while
+// entries drift in one after another. Closing reverses it more quickly. With
+// reduced motion the native instant toggle is kept.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function toggleHistory(event, details, list) {
+    if (calm.matches) return;
+    event.preventDefault();
+    if (details.dataset.animating) return;
+    details.dataset.animating = "true";
+    const done = () => {
+        delete details.dataset.animating;
+        list.style.overflow = "";
+    };
+    list.style.overflow = "hidden";
+    if (!details.open) {
+        details.open = true;
+        const height = list.offsetHeight;
+        const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+        list.animate(
+            [{ height: "0px", marginTop: "0px" }, { height: `${height}px`, marginTop: "6px" }],
+            { duration: 320, easing: ease },
+        ).finished.then(done, done);
+        [...list.children].slice(0, 8).forEach((row, i) =>
+            row.animate(
+                [{ opacity: 0, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }],
+                { duration: 260, delay: 40 + i * 35, easing: ease, fill: "backwards" },
+            ),
+        );
+    } else {
+        details.dataset.closing = "true";
+        const height = list.offsetHeight;
+        list.animate(
+            [{ height: `${height}px`, marginTop: "6px", opacity: 1 }, { height: "0px", marginTop: "0px", opacity: 0 }],
+            { duration: 200, easing: "cubic-bezier(0.4, 0, 1, 1)" },
+        ).finished.then(() => {
+            details.open = false;
+            delete details.dataset.closing;
+            done();
+        }, done);
+    }
+}
+
 // Seeding proposes several streams at once; approving them should take one click.
 let pendingProposals = [];
 $("approve-all").addEventListener("click", async () => {
@@ -341,7 +383,14 @@ function buildCard(topic) {
     // Newest first: the card shows where the stream is now; history is secondary.
     if (topic.log?.length) {
         const history = el("details", "topic__history");
-        const label = el("summary", "", `History (${topic.log.length})`);
+        const label = el("summary");
+        const chevron = el("span", "topic__chevron");
+        chevron.setAttribute("aria-hidden", "true");
+        chevron.innerHTML =
+            '<svg viewBox="0 0 12 12" width="12" height="12"><path d="M4.5 2.75 7.75 6 4.5 9.25" ' +
+            'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        label.append(chevron, `History (${topic.log.length})`);
+        label.addEventListener("click", (event) => toggleHistory(event, history, entries));
         const entries = el("ol", "topic__log");
         entries.setAttribute("role", "list");
         for (const entry of [...topic.log].reverse()) {

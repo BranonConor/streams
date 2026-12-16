@@ -282,9 +282,28 @@ main { flex: 1; }
 .topic__history > summary {
   cursor: pointer;
   width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;
   color: var(--s-muted);
   font-size: 12px;
   border-radius: 4px;
+}
+.topic__history > summary::-webkit-details-marker { display: none; }
+.topic__history > summary:hover { color: var(--s-text); }
+/* A square box, so rotating the chevron never nudges the label. */
+.topic__chevron {
+  flex: none;
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.topic__history[open] > summary .topic__chevron { transform: rotate(90deg); }
+.topic__history[data-closing] > summary .topic__chevron { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .topic__chevron { transition: none; }
 }
 .topic__log {
   list-style: none;
