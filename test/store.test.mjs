@@ -168,3 +168,50 @@ test("subscribers see persisted state after each change", async () => {
     await seed(store);
     assert.deepEqual(seen, [1, 2, 3]);
 });
+
+test("an unchanged update still records newer evidence so older reports stay stale", async () => {
+    const { store, now } = await freshStore();
+    const [a] = await seed(store);
+    await store.update({ id: a, status: "in_progress", observedAt: "2026-12-16T19:10:00Z" });
+    const before = (await store.list())[0];
+    now.tick(10);
+
+    const result = await store.update({ id: a, status: "in_progress", observedAt: "2026-12-16T19:30:00Z" });
+    assert.equal(result.changed, false);
+    assert.equal(result.topic.observedAt, "2026-12-16T19:30:00.000Z");
+    assert.equal(result.topic.updatedAt, before.updatedAt);
+
+    await rejects(
+        store.update({ id: a, status: "blocked", observedAt: "2026-12-16T19:20:00Z" }),
+        "stale_report",
+    );
+});
+
+test("two stores on the same file never lose each other's writes", async () => {
+    const { store, filePath, now } = await freshStore();
+    await store.list();
+    const other = createTopicStore({ filePath, sessionId: "root-session", now });
+    await other.list();
+
+    await store.create({ title: "First", summary: "From store one." });
+    await other.create({ title: "Second", summary: "From store two." });
+    await Promise.all([
+        store.create({ title: "Third", summary: "x" }),
+        other.create({ title: "Fourth", summary: "y" }),
+    ]);
+
+    const saved = JSON.parse(await readFile(filePath, "utf8"));
+    assert.deepEqual(saved.topics.map((t) => t.title).sort(), ["First", "Fourth", "Second", "Third"]);
+});
+
+test("a malformed topic record is reported as corrupt state", async () => {
+    const { filePath } = await freshStore();
+    const state = {
+        schemaVersion: 1,
+        orchestratorSessionId: "root-session",
+        topics: [{ id: "auth", title: "Auth", status: "pending" }],
+    };
+    await writeFile(filePath, JSON.stringify(state));
+    const store = createTopicStore({ filePath, sessionId: "root-session" });
+    await rejects(store.list(), "corrupt_state");
+});

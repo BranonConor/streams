@@ -5,7 +5,7 @@
 // Copilot APIs so another host adapter could reuse it unchanged.
 
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 
 export const SCHEMA_VERSION = 1;
 export const STATUSES = ["pending", "in_progress", "needs_input", "blocked", "completed"];
@@ -85,6 +85,28 @@ function emptyState(sessionId) {
     return { schemaVersion: SCHEMA_VERSION, orchestratorSessionId: sessionId, topics: [] };
 }
 
+const isText = (value) => typeof value === "string" && value.length > 0;
+const isTime = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+// A hand-edited or truncated record would otherwise surface later as a confusing
+// TypeError deep inside list() or update().
+function isValidTopic(topic) {
+    return (
+        topic !== null &&
+        typeof topic === "object" &&
+        isText(topic.id) &&
+        isText(topic.title) &&
+        isText(topic.summary) &&
+        STATUSES.includes(topic.status) &&
+        Array.isArray(topic.sessionIds) &&
+        topic.sessionIds.every(isText) &&
+        isTime(topic.createdAt) &&
+        isTime(topic.updatedAt) &&
+        (topic.observedAt === undefined || isTime(topic.observedAt)) &&
+        (topic.archived === undefined || typeof topic.archived === "boolean")
+    );
+}
+
 function checkLoadedState(state, sessionId, filePath) {
     if (!state || typeof state !== "object" || !Array.isArray(state.topics)) {
         fail("corrupt_state", `Topic file is not valid Streams state: ${filePath}`);
@@ -99,13 +121,22 @@ function checkLoadedState(state, sessionId, filePath) {
             `Topic file belongs to session ${state.orchestratorSessionId}, not ${sessionId}.`,
         );
     }
+    const badIndex = state.topics.findIndex((topic) => !isValidTopic(topic));
+    if (badIndex !== -1) {
+        fail("corrupt_state", `Topic record ${badIndex} is malformed in ${filePath}`);
+    }
     return state;
 }
+
+// One queue per file, shared by every store in this process, so two stores
+// pointed at the same file can't read-modify-write over each other.
+const fileQueues = new Map();
 
 /**
  * Create a store bound to one orchestrator session and one file.
  *
- * Mutations are queued so concurrent tool calls never interleave, and each
+ * Every operation re-reads the file inside a per-file queue, so concurrent
+ * tool calls never interleave and no store works from a stale copy. Each
  * write lands via temp-file rename so a crash can't leave half a file.
  * A mutation only resolves after its state is on disk.
  */
@@ -113,14 +144,13 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
     if (!filePath) throw new Error("filePath is required");
     if (!sessionId) throw new Error("sessionId is required");
 
+    const queueKey = resolve(filePath);
     let state;
-    let queue = Promise.resolve();
     const listeners = new Set();
 
     const timestamp = () => now().toISOString();
 
     async function load() {
-        if (state) return state;
         let raw;
         try {
             raw = await readFile(filePath, "utf8");
@@ -161,8 +191,13 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
     }
 
     function serialized(work) {
-        const run = queue.then(work);
-        queue = run.catch(() => {});
+        const run = (fileQueues.get(queueKey) ?? Promise.resolve()).then(work);
+        const tail = run.catch(() => {});
+        fileQueues.set(queueKey, tail);
+        // Drop the entry once idle so the map doesn't grow with every file.
+        tail.then(() => {
+            if (fileQueues.get(queueKey) === tail) fileQueues.delete(queueKey);
+        });
         return run;
     }
 
@@ -284,7 +319,20 @@ export function createTopicStore({ filePath, sessionId, now = () => new Date() }
                 const changed = Object.entries(patch).some(([field, value]) =>
                     Array.isArray(value) ? !sameList(value, topic[field]) : value !== topic[field],
                 );
-                if (!changed) return { changed: false, topic: structuredClone(topic) };
+                if (!changed) {
+                    // Keep newer evidence even when nothing visible changed, so a
+                    // later report from in between can't roll the topic back.
+                    const newer =
+                        observedAt &&
+                        (!topic.observedAt || Date.parse(observedAt) > Date.parse(topic.observedAt));
+                    if (!newer) return { changed: false, topic: structuredClone(topic) };
+                    const next = { ...topic, observedAt };
+                    await persist({
+                        ...current,
+                        topics: current.topics.map((item) => (item.id === topic.id ? next : item)),
+                    });
+                    return { changed: false, topic: structuredClone(next) };
+                }
 
                 const next = { ...topic, ...patch, updatedAt: timestamp() };
                 if (observedAt) next.observedAt = observedAt;
