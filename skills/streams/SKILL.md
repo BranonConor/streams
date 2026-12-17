@@ -20,7 +20,7 @@ Before you send your final reply in any turn, ask: *did I change, ship, install 
 
 ## Setup
 
-- Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` when the user asks for Streams or when you start orchestrating parallel work. Reuse the same `instanceId`.
+- Open the panel with `open_canvas({ canvasId: "streams", instanceId: "streams" })` only when the user asks for Streams. Reuse the same `instanceId`. Opening it moves focus away from the chat, so never open or reopen it just to show an update; updates appear on their own.
 - Call `streams_list_topics` before creating anything, and again whenever you are unsure what already exists.
 - If the panel has no streams at all but the conversation already has prior work, seed it once with the `streams-seed` skill.
 

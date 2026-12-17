@@ -428,7 +428,8 @@ function startRename(topic, card) {
         const next = input.value.trim();
         delete card.dataset.busy;
         form.replaceWith(title);
-        card.querySelector(".menu-button")?.focus();
+        // Leaving the rename by clicking into the chat must not pull focus back.
+        if (document.hasFocus()) card.querySelector(".menu-button")?.focus();
         if (save && next && next !== topic.title) {
             title.lastChild.textContent = next;
             act("rename", { id: topic.id, title: next }, `Renamed to ${next}`);
@@ -585,7 +586,10 @@ function renderList(list, topics, animate, statusChanges) {
         if (animate && known && known.status !== topic.status) {
             statusChanges.push(`${topic.title}: ${STATUS_LABELS[topic.status] ?? topic.status}`);
         }
-        if (known?.element.contains(document.activeElement)) focusAfterRender ??= topic.id;
+        // Only restore focus if the person is using the panel right now. The
+        // panel's last-clicked element stays "active" after they move to the
+        // chat, and focusing it then would pull focus out of the chat box.
+        if (document.hasFocus() && known?.element.contains(document.activeElement)) focusAfterRender ??= topic.id;
         if (known && known.element.parentElement === list) known.element.replaceWith(card);
         else {
             known?.element.remove();
@@ -659,6 +663,8 @@ function render(payload, { animate = true } = {}) {
     renderFreshness();
     currents?.refresh();
 
+    // Never take focus while the person is typing elsewhere, such as the chat.
+    if (focusAfterRender && !document.hasFocus()) focusAfterRender = undefined;
     if (focusAfterRender && !document.querySelector(".topic[data-busy]")) {
         const card = cards.get(focusAfterRender)?.element;
         const button = card?.querySelector(".menu-button");

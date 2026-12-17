@@ -30,7 +30,7 @@ const success = (sessionId, body) => {
               ? undefined
               : openPanelsFor(sessionId) > 0
             ? "Saved. The open Streams panel now shows this state."
-            : 'Saved. No Streams panel is open; open_canvas with canvasId "streams" to show it.';
+            : "Saved. No Streams panel is open; the person will see this when they open it. Don't open it for them.";
     return JSON.stringify({ ...body, note });
 };
 
