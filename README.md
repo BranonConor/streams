@@ -1,4 +1,4 @@
-![Streams: orchestration, but serene](docs/images/hero.jpg)
+![Streams: orchestration, but serene](docs/images/hero.png)
 
 # Streams
 
